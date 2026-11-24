@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../../api/client'
 import { sendChatMessage } from '../../api/chatApi'
+import { ChatQuotaError, ChatServiceUnavailableError, ChatSessionNotFoundError, ChatTimeoutError } from '../../api/chatTransport'
+import type { ChatTransport } from '../../api/chatTransport'
 import { getSession } from '../../api/sessionsApi'
 import type { ChatReply, ChatSource } from '../../api/types'
 import type { ChatMessage, MessageRole } from './types'
 
 const CHAT_ERROR_MESSAGE =
   'Maaf, terjadi kesalahan saat menghubungi server. Silakan coba lagi.'
+const CHAT_TIMEOUT_MESSAGE =
+  'Jawabannya butuh waktu lebih lama dari batas browser (jawabannya tetap tersimpan di server). Coba pertanyaan yang lebih spesifik, atau mulai chat baru agar riwayat lebih pendek.'
+const CHAT_QUOTA_MESSAGE =
+  'Kuota model sedang habis. Tunggu sebentar lalu coba lagi.'
 
 /**
  * Owns one conversation. The session id is reused for every turn, so the
  * backend can persist history. Closing the overlay resets the local view; the
  * server-side session remains available from the History view.
  */
-export function useChatSession() {
+export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [isAssistantLoading, setIsAssistantLoading] = useState(false)
@@ -55,16 +60,16 @@ export function useChatSession() {
       try {
         let reply: ChatReply
         try {
-          reply = await sendChatMessage(text, {
+          reply = await requestReply(text, {
             sessionId: sessionId ?? undefined,
             signal: controller.signal,
           })
         } catch (error) {
           // A session may have been deleted server-side. Start a fresh one
           // instead of dead-ending the conversation.
-          if (sessionId && error instanceof ApiError && error.status === 404) {
+          if (sessionId && error instanceof ChatSessionNotFoundError) {
             setSessionId(null)
-            reply = await sendChatMessage(text, { signal: controller.signal })
+            reply = await requestReply(text, { signal: controller.signal })
           } else {
             throw error
           }
@@ -77,7 +82,19 @@ export function useChatSession() {
       } catch (error) {
         if (!controller.signal.aborted) {
           if (error instanceof Error && error.name === 'AbortError') return
-          appendMessage('assistant', CHAT_ERROR_MESSAGE, 'error')
+          appendMessage(
+            'assistant',
+            error instanceof ChatServiceUnavailableError
+              ? 'Layanan chatbot belum tersedia. Silakan coba lagi nanti.'
+              : error instanceof ChatTimeoutError
+                ? CHAT_TIMEOUT_MESSAGE
+                : error instanceof ChatQuotaError
+                  ? (typeof error.retryAfterS === 'number'
+                    ? `Kuota model habis. Coba lagi dalam ${Math.ceil(error.retryAfterS)} detik.`
+                    : CHAT_QUOTA_MESSAGE)
+                  : CHAT_ERROR_MESSAGE,
+            'error',
+          )
         }
       } finally {
         if (requestRef.current === controller) {
@@ -86,7 +103,7 @@ export function useChatSession() {
         }
       }
     },
-    [appendMessage, sessionId],
+    [appendMessage, sessionId, requestReply],
   )
 
   const loadSession = useCallback(async (id: string) => {

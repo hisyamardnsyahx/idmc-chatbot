@@ -1,7 +1,9 @@
 import { browser } from 'wxt/browser'
 import {
+  ChatQuotaError,
   ChatServiceUnavailableError,
   ChatSessionNotFoundError,
+  ChatTimeoutError,
 } from '../api/chatTransport'
 import type { ChatTransport } from '../api/chatTransport'
 import type { ChatReply, ChatSource } from '../api/types'
@@ -23,7 +25,7 @@ export const sendExtensionChatMessage: ChatTransport = (message, options = {}) =
       else resolve(reply!)
     }
     const onAbort = () => finish(signal?.reason ?? new DOMException('Aborted', 'AbortError'))
-    const timeout = setTimeout(() => finish(new Error('Chat response timed out')), CLIENT_REQUEST_TIMEOUT_MS)
+    const timeout = setTimeout(() => finish(new ChatTimeoutError()), CLIENT_REQUEST_TIMEOUT_MS)
     signal?.addEventListener('abort', onAbort, { once: true })
     port.onDisconnect.addListener(() => {
       const error = browser.runtime.lastError
@@ -40,6 +42,12 @@ export const sendExtensionChatMessage: ChatTransport = (message, options = {}) =
         })
       } else if (value.code === 'unavailable') finish(new ChatServiceUnavailableError())
       else if (value.code === 'session_not_found') finish(new ChatSessionNotFoundError())
+      else if (value.code === 'timeout') finish(new ChatTimeoutError())
+      else if (value.code === 'quota') {
+        finish(new ChatQuotaError(typeof (value as { retryAfterS?: unknown }).retryAfterS === 'number'
+          ? (value as { retryAfterS: number }).retryAfterS
+          : undefined))
+      }
       else finish(new Error('Chat request failed'))
     })
     const request = sessionId

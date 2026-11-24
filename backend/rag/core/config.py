@@ -56,6 +56,9 @@ class Settings:
         "http://127.0.0.1:4173",
     )
     embed_model: str = "gemini-embedding-2"
+    embed_provider: str = "gemini"
+    embed_base_url: str = ""
+    embed_api_key: str = ""
     collection_name: str = "rag_web_gemini-embedding-2"
 
     default_top_k: int = 5
@@ -123,6 +126,9 @@ def load_settings() -> Settings:
             ),
         ),
         embed_model=embed_model,
+        embed_provider=os.environ.get("EMBED_PROVIDER", "gemini").strip().lower(),
+        embed_base_url=os.environ.get("EMBED_BASE_URL", "").strip().rstrip("/"),
+        embed_api_key=os.environ.get("EMBED_API_KEY", ""),
         collection_name=os.environ.get(
             "VECTOR_COLLECTION", f"rag_web_{embed_model}"
         ).replace(" ", "_"),
@@ -153,6 +159,15 @@ def load_settings() -> Settings:
         raise ValueError("CHAT_PROVIDER must be 'gemini' or 'openai-compat'")
     if s.chat_provider == "openai-compat" and not s.chat_base_url:
         raise ValueError("CHAT_BASE_URL is required when CHAT_PROVIDER=openai-compat")
+    if s.embed_provider not in ("gemini", "openai-compat", "local"):
+        raise ValueError("EMBED_PROVIDER must be 'gemini', 'openai-compat' or 'local'")
+    if s.embed_provider == "openai-compat" and not (
+        s.embed_base_url or s.chat_base_url
+    ):
+        raise ValueError(
+            "EMBED_BASE_URL (or CHAT_BASE_URL fallback) is required "
+            "when EMBED_PROVIDER=openai-compat"
+        )
     if s.embed_batch < 1:
         raise ValueError("EMBED_BATCH must be >= 1")
     if s.max_429_retries < 1:

@@ -1,0 +1,19 @@
+[Unit]
+Description=IDMC chatbot edge forwarder (bridge gateway -> loopback backend)
+After=network-online.target docker.service
+Wants=network-online.target
+BindsTo=idmc-chatbot.service
+After=idmc-chatbot.service
+
+[Service]
+Type=simple
+User=ubuntu
+Environment=EDGE_FWD_LISTEN=172.19.0.1 EDGE_FWD_PORT=18001
+ExecStart=/usr/bin/python3 /opt/idmc-chatbot/idmc-edge-fwd.py
+Restart=always
+RestartSec=5
+MemoryMax=64M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

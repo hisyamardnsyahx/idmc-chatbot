@@ -38,6 +38,10 @@ before(async () => {
     received.push({ method: req.method, message, sessionId, contentType: req.headers['content-type'] })
     res.setHeader('Content-Type', 'application/json')
     if (message === 'status') { res.writeHead(503).end('{}'); return }
+    if (message === 'quota') {
+      res.writeHead(429).end(JSON.stringify({ detail: 'Quota habis', code: 'quota_exhausted', retry_after_s: 7 }))
+      return
+    }
     if (message === 'expired') { res.writeHead(404).end('{"detail":"session not found"}'); return }
     if (message === 'bad-json') { res.end('invalid'); return }
     if (message === 'empty') { res.end('{"reply":" "}'); return }
@@ -221,6 +225,14 @@ test('worker returns session_not_found for an expired session', async () => {
   port.send({ type: 'chat', message: 'expired', sessionId: 'old-session' })
   await waitFor(() => port.responses.length === 1)
   assert.deepEqual(port.responses, [{ ok: false, code: 'session_not_found' }])
+})
+
+test('worker maps quota exhaustion with retry hint', async () => {
+  const port = fakePort()
+  handleChatPort(port, endpoint)
+  port.send({ type: 'chat', message: 'quota' })
+  await waitFor(() => port.responses.length === 1)
+  assert.deepEqual(port.responses, [{ ok: false, code: 'quota', retryAfterS: 7 }])
 })
 
 test('disconnecting a chat port aborts the pending fetch without a late reply', async () => {

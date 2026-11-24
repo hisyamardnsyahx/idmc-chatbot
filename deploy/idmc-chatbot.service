@@ -1,0 +1,17 @@
+[Unit]
+Description=IDMC Chatbot RAG backend
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/idmc-chatbot/backend
+EnvironmentFile=/opt/idmc-chatbot/.env
+ExecStart=/opt/idmc-chatbot/.venv/bin/python -m uvicorn rag.web.app:app --host 127.0.0.1 --port 8001
+Restart=always
+RestartSec=5
+MemoryMax=600M
+CPUQuota=80%
+
+[Install]
+WantedBy=multi-user.target

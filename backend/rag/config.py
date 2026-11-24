@@ -23,6 +23,9 @@ CHAT_BASE_URL = settings.chat_base_url
 CHAT_API_KEY = settings.chat_api_key
 CHAT_TIMEOUT_S = settings.chat_timeout_s
 EMBED_MODEL = settings.embed_model
+EMBED_PROVIDER = settings.embed_provider
+EMBED_BASE_URL = settings.embed_base_url
+EMBED_API_KEY = settings.embed_api_key
 COLLECTION_NAME = settings.collection_name
 
 DEFAULT_TOP_K = settings.default_top_k

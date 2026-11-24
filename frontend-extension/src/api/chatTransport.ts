@@ -18,3 +18,20 @@ export class ChatSessionNotFoundError extends Error {
     this.name = 'ChatSessionNotFoundError'
   }
 }
+
+export class ChatTimeoutError extends Error {
+  constructor() {
+    super('Chat response timed out')
+    this.name = 'ChatTimeoutError'
+  }
+}
+
+export class ChatQuotaError extends Error {
+  readonly retryAfterS?: number
+
+  constructor(retryAfterS?: number) {
+    super('Chat quota exhausted')
+    this.name = 'ChatQuotaError'
+    this.retryAfterS = retryAfterS
+  }
+}

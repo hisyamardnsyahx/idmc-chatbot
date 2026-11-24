@@ -33,18 +33,31 @@ export interface ChatOverlayProps {
    * real sessions from `/api/sessions`.
    */
   historyItems?: ChatHistoryItem[]
-  /** Preview defaults to the Vite API proxy; the extension injects its transport. */
+  /** Domain/extension default transport; the extension injects its own. */
   requestReply?: ChatTransport
-  /** Preview defaults to true; the extension passes false. */
+  /** The extension passes false (no history UI, no sessions calls). Defaults to true. */
   historyEnabled?: boolean
+  /**
+   * Start with the panel open (used by the `/chat/?panel=1` iframe embed so
+   * visitors never see a nested launcher). Defaults to closed.
+   */
+  initialOpen?: boolean
+  /**
+   * Bare mode for the `/chat/?panel=1` iframe embed: the panel fills its
+   * container edge-to-edge with no launcher, positioning, radius, shadow or
+   * close action (closing resets to Home instead of unmounting). The host
+   * page must render on a transparent background for this to blend in.
+   */
+  embed?: boolean
 }
 
 /**
  * Floating chatbot. One bottom-right anchor is shared by both states: while
  * closed only the launcher is rendered, while open only the panel is. The
  * local conversation is discarded on close, but the backend session remains
- * available from History. Submitted text is sent to `/api/chat`; citations
- * from the response are rendered under the assistant reply.
+ * available from History. Submitted text is sent through the injected
+ * transport; citations from the response are rendered under the assistant
+ * reply.
  */
 export function ChatOverlay({
   user,
@@ -52,8 +65,10 @@ export function ChatOverlay({
   historyItems: historyItemsProp,
   requestReply,
   historyEnabled = true,
+  initialOpen = false,
+  embed = false,
 }: ChatOverlayProps) {
-  const [phase, setPhase] = useState<OverlayPhase>('closed')
+  const [phase, setPhase] = useState<OverlayPhase>(initialOpen ? 'open' : 'closed')
   const [view, setView] = useState<ChatView>('home')
   const {
     messages,
@@ -89,6 +104,18 @@ export function ChatOverlay({
     if (prefersReducedMotion()) finishClose()
     else setPhase((current) => (current === 'open' ? 'closing' : current))
   }, [finishClose])
+
+  // In embed mode there is nothing to close into (no launcher); the close
+  // action resets to a fresh Home view instead of unmounting the panel.
+  const resetToHome = useCallback(() => {
+    resetConversation()
+    setView('home')
+    setSelectedHistoryId(null)
+    setHistoryError(null)
+    previousViewRef.current = 'home'
+  }, [resetConversation])
+
+  const handleClose = embed ? resetToHome : requestClose
 
   // Home submit or suggestion click: send the text and switch to Conversation.
   const startConversation = (text: string) => {
@@ -142,17 +169,18 @@ export function ChatOverlay({
     return () => window.clearTimeout(timeout)
   }, [phase, finishClose])
 
-  // Escape closes the panel.
+  // Escape resets the embed, or closes the floating panel.
   useEffect(() => {
     if (phase !== 'open') return
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') requestClose()
+      if (event.key === 'Escape') handleClose()
     }
-    // Listen inside the shadow tree so portal shortcuts do not receive our keys.
+    // Listen inside the shadow tree when embedded in one, so portal
+    // shortcuts do not receive our keys.
     const root = panelRef.current?.getRootNode() ?? document
     root.addEventListener('keydown', handleKeyDown as EventListener)
     return () => root.removeEventListener('keydown', handleKeyDown as EventListener)
-  }, [phase, requestClose])
+  }, [phase, handleClose])
 
   // Move focus into the panel when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -179,36 +207,49 @@ export function ChatOverlay({
       className={cn(
         'idmc-chatbot idmc-overlay',
         widgetClasses,
-        '[--idmc-overlay-gutter:var(--idmc-space-5)] [--idmc-overlay-launcher-size:var(--idmc-space-10)]',
-        '[--idmc-overlay-panel-width:380px] [--idmc-overlay-panel-height:600px]',
-        '[--idmc-overlay-inset-inline:max(_var(--idmc-overlay-gutter),_env(safe-area-inset-left,_0px),_env(safe-area-inset-right,_0px)_)]',
-        '[--idmc-overlay-inset-start:max(var(--idmc-overlay-gutter),_env(safe-area-inset-top,_0px))]',
-        '[--idmc-overlay-inset-end:max(var(--idmc-overlay-gutter),_env(safe-area-inset-bottom,_0px))]',
-        'tablet:[--idmc-overlay-gutter:var(--idmc-space-4)] mobile:[--idmc-overlay-gutter:var(--idmc-space-3)]',
-        'mobile:[--idmc-overlay-launcher-size:var(--idmc-space-9)] mobile:[--idmc-overlay-panel-width:100%]',
-        'mobile:[--idmc-overlay-panel-height:100%] short:[--idmc-overlay-gutter:var(--idmc-space-2)]',
-        'short:[--idmc-overlay-launcher-size:var(--idmc-space-9)]',
+        embed
+          ? '[inline-size:100%] [block-size:100%]'
+          : [
+              '[--idmc-overlay-gutter:var(--idmc-space-5)] [--idmc-overlay-launcher-size:var(--idmc-space-10)]',
+              '[--idmc-overlay-panel-width:380px] [--idmc-overlay-panel-height:600px]',
+              '[--idmc-overlay-inset-inline:max(_var(--idmc-overlay-gutter),_env(safe-area-inset-left,_0px),_env(safe-area-inset-right,_0px)_)]',
+              '[--idmc-overlay-inset-start:max(var(--idmc-overlay-gutter),_env(safe-area-inset-top,_0px))]',
+              '[--idmc-overlay-inset-end:max(var(--idmc-overlay-gutter),_env(safe-area-inset-bottom,_0px))]',
+              'tablet:[--idmc-overlay-gutter:var(--idmc-space-4)] mobile:[--idmc-overlay-gutter:var(--idmc-space-3)]',
+              'mobile:[--idmc-overlay-launcher-size:var(--idmc-space-9)] mobile:[--idmc-overlay-panel-width:100%]',
+              'mobile:[--idmc-overlay-panel-height:100%] short:[--idmc-overlay-gutter:var(--idmc-space-2)]',
+              'short:[--idmc-overlay-launcher-size:var(--idmc-space-9)]',
+            ],
       )}
     >
       {phase === 'closed' ? (
-        <ChatLauncher ref={launcherRef} onOpen={() => setPhase('open')} />
+        embed ? null : (
+          <ChatLauncher ref={launcherRef} onOpen={() => setPhase('open')} />
+        )
       ) : (
         <div
           ref={panelRef}
           className={cn(
             'idmc-overlay__panel',
-            'fixed [inset-inline-end:var(--idmc-overlay-inset-inline)]',
-            '[inset-block-end:var(--idmc-overlay-inset-end)] [z-index:1000]',
-            '[inline-size:min(_var(--idmc-overlay-panel-width),_calc(100%_-_2_*_var(--idmc-overlay-inset-inline))_)]',
-            '[block-size:min(_var(--idmc-overlay-panel-height),_calc(100%_-_var(--idmc-overlay-inset-start)_-_var(--idmc-overlay-inset-end))_)]',
-            'overflow-hidden [border-radius:var(--idmc-radius-4)] [background:var(--idmc-color-neutral-200)]',
-            '[box-shadow:var(--idmc-shadow-e3)] [transform-origin:100%_100%]',
-            '[animation:idmc-panel-in_var(--idmc-motion-duration-base)_var(--idmc-motion-ease-out)]',
-            'supports-[block-size:_100dvh]:[block-size:min(_var(--idmc-overlay-panel-height),_calc(100dvh_-_var(--idmc-overlay-inset-start)_-_var(--idmc-overlay-inset-end))_)]',
-            '[&:focus-visible]:[outline:var(--idmc-stroke-2)_solid_var(--idmc-color-primary-300)]',
-            '[&:focus-visible]:[outline-offset:calc(-1_*_var(--idmc-stroke-2))]',
-            "[&[data-state='closing']]:[animation:idmc-panel-out_var(--idmc-motion-duration-fast)_var(--idmc-motion-ease-out)_forwards]",
-            "[&[data-state='closing']]:pointer-events-none",
+            embed
+              ? [
+                  'static [inline-size:100%] [block-size:100%]',
+                  'overflow-hidden [background:var(--idmc-color-neutral-200)]',
+                ]
+              : [
+                  'fixed [inset-inline-end:var(--idmc-overlay-inset-inline)]',
+                  '[inset-block-end:var(--idmc-overlay-inset-end)] [z-index:1000]',
+                  '[inline-size:min(_var(--idmc-overlay-panel-width),_calc(100%_-_2_*_var(--idmc-overlay-inset-inline))_)]',
+                  '[block-size:min(_var(--idmc-overlay-panel-height),_calc(100%_-_var(--idmc-overlay-inset-start)_-_var(--idmc-overlay-inset-end))_)]',
+                  'overflow-hidden [border-radius:var(--idmc-radius-4)] [background:var(--idmc-color-neutral-200)]',
+                  '[box-shadow:var(--idmc-shadow-e3)] [transform-origin:100%_100%]',
+                  '[animation:idmc-panel-in_var(--idmc-motion-duration-base)_var(--idmc-motion-ease-out)]',
+                  'supports-[block-size:_100dvh]:[block-size:min(_var(--idmc-overlay-panel-height),_calc(100dvh_-_var(--idmc-overlay-inset-start)_-_var(--idmc-overlay-inset-end))_)]',
+                  '[&:focus-visible]:[outline:var(--idmc-stroke-2)_solid_var(--idmc-color-primary-300)]',
+                  '[&:focus-visible]:[outline-offset:calc(-1_*_var(--idmc-stroke-2))]',
+                  "[&[data-state='closing']]:[animation:idmc-panel-out_var(--idmc-motion-duration-fast)_var(--idmc-motion-ease-out)_forwards]",
+                  "[&[data-state='closing']]:pointer-events-none",
+                ],
           )}
           data-state={phase}
           role="dialog"
@@ -224,7 +265,7 @@ export function ChatOverlay({
               onSubmit={startConversation}
               onSelectSuggestion={startConversation}
               onOpenHistory={historyEnabled ? openHistory : undefined}
-              onClose={requestClose}
+              onClose={handleClose}
             />
           )}
           {view === 'chat' && (
@@ -234,7 +275,7 @@ export function ChatOverlay({
               isAssistantLoading={isAssistantLoading || isHydrating}
               onSend={sendMessage}
               onOpenHistory={historyEnabled ? openHistory : undefined}
-              onClose={requestClose}
+              onClose={handleClose}
             />
           )}
           {historyEnabled && view === 'history' && (
@@ -243,7 +284,7 @@ export function ChatOverlay({
               selectedId={selectedHistoryId}
               onSelect={handleSelectHistory}
               onBack={closeHistory}
-              onClose={requestClose}
+              onClose={handleClose}
               isLoading={historyLoading}
               error={historyError}
             />

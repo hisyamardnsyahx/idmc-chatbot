@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sendChatMessage } from '../../api/chatApi'
-import { ChatServiceUnavailableError, ChatSessionNotFoundError } from '../../api/chatTransport'
+import { ChatQuotaError, ChatServiceUnavailableError, ChatSessionNotFoundError, ChatTimeoutError } from '../../api/chatTransport'
 import type { ChatTransport } from '../../api/chatTransport'
 import { getSession } from '../../api/sessionsApi'
 import type { ChatReply, ChatSource } from '../../api/types'
@@ -8,6 +8,10 @@ import type { ChatMessage, MessageRole } from './types'
 
 const CHAT_ERROR_MESSAGE =
   'Maaf, terjadi kesalahan saat menghubungi server. Silakan coba lagi.'
+const CHAT_TIMEOUT_MESSAGE =
+  'Jawabannya butuh waktu lebih lama dari batas browser (jawabannya tetap tersimpan di server). Coba pertanyaan yang lebih spesifik, atau mulai chat baru agar riwayat lebih pendek.'
+const CHAT_QUOTA_MESSAGE =
+  'Kuota model sedang habis. Tunggu sebentar lalu coba lagi.'
 
 /**
  * Owns one conversation. The session id is reused for every turn, so the
@@ -80,10 +84,15 @@ export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
           if (error instanceof Error && error.name === 'AbortError') return
           appendMessage(
             'assistant',
-            // The extension keeps its "service not configured" wording.
             error instanceof ChatServiceUnavailableError
               ? 'Layanan chatbot belum tersedia. Silakan coba lagi nanti.'
-              : CHAT_ERROR_MESSAGE,
+              : error instanceof ChatTimeoutError
+                ? CHAT_TIMEOUT_MESSAGE
+                : error instanceof ChatQuotaError
+                  ? (typeof error.retryAfterS === 'number'
+                    ? `Kuota model habis. Coba lagi dalam ${Math.ceil(error.retryAfterS)} detik.`
+                    : CHAT_QUOTA_MESSAGE)
+                  : CHAT_ERROR_MESSAGE,
             'error',
           )
         }

@@ -34,6 +34,11 @@ log = logging.getLogger("rag.chat")
 SEARCH_TOOL = "search_knowledge"
 LIST_TOOL = "list_charts"
 MAX_SEARCH_ATTEMPTS = 2
+# Tool result text is re-sent on every later round-trip, so cap each message
+# and each passage to keep long sessions fast. (Raw provider latency grows
+# roughly linearly with context: ~5 s short vs ~54 s at ~15 KB.)
+HISTORY_MAX_CHARS = 800
+TOOL_PASSAGE_MAX_CHARS = 600
 
 
 @dataclass(frozen=True)
@@ -183,7 +188,18 @@ def _normalise_history(history: Sequence[ChatTurn | dict[str, str]]) -> list[dic
             out.append({"role": h.role, "text": h.text})
         else:
             out.append({"role": h.get("role", "user"), "text": h.get("text", "")})
-    return [h for h in out if h["text"]]
+    trimmed = []
+    for h in out:
+        text = h["text"]
+        if len(text) > HISTORY_MAX_CHARS:
+            text = text[:HISTORY_MAX_CHARS] + "…[dipotong]"
+        if text:
+            trimmed.append({"role": h["role"], "text": text})
+    return trimmed
+
+
+def _passage_key(p) -> tuple:
+    return (p.dashboard, p.chart, p.rows_covered)
 
 
 def _run_search(args: dict[str, Any], dashboard: str | None, top_k: int) -> dict[str, Any]:
@@ -194,6 +210,25 @@ def _run_search(args: dict[str, Any], dashboard: str | None, top_k: int) -> dict
     passages = retrieval.search(
         query, top_k=clamped, dashboard_name=args.get("dashboard_name") or dashboard
     )
+    # Recall safety net: model phrasing varies per turn, so a short-keyword
+    # fallback fills the gap when the first query under-delivers. Local
+    # embeddings make the extra call cheap (~1 s); it only runs on a miss.
+    if len(passages) < clamped:
+        short = " ".join(query.split()[:4])
+        if short and short.lower() != query.lower():
+            try:
+                extra = retrieval.search(
+                    short, top_k=clamped, dashboard_name=args.get("dashboard_name") or dashboard
+                )
+            except Exception:  # noqa: BLE001 — fallback must never fail the turn
+                extra = []
+            seen = {_passage_key(p) for p in passages}
+            for p in extra:
+                if _passage_key(p) not in seen:
+                    seen.add(_passage_key(p))
+                    passages.append(p)
+            passages.sort(key=lambda p: p.relevance, reverse=True)
+            passages = passages[:clamped]
     if not passages:
         return {"results": [], "note": "No relevant passages found."}
     return {"results": [passage_to_dict(p) for p in passages], "passages": passages}
@@ -226,10 +261,16 @@ def _tool_result_to_text(tool_name: str, result: dict[str, Any]) -> str:
     if isinstance(results, list):
         blocks = []
         for r in results[:10]:
+            # Tool text is re-sent on every later round-trip, so keep each
+            # passage compact. The full content still reaches the user through
+            # the sources array of the final answer.
+            content = str(r.get("content") or "")
+            if len(content) > TOOL_PASSAGE_MAX_CHARS:
+                content = content[:TOOL_PASSAGE_MAX_CHARS] + "…[dipotong]"
             blocks.append(
                 f"[{r.get('dashboard')} — {r.get('chart')} "
                 f"(rows {r.get('rows_covered')}, data {r.get('data_as_of')})]\n"
-                f"{r.get('content')}"
+                f"{content}"
             )
         return "\n\n".join(blocks) if blocks else result.get("note", "No results.")
     return json.dumps(result, ensure_ascii=False)[:4000]

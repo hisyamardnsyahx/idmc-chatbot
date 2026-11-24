@@ -1,9 +1,13 @@
 export const CHAT_PORT_NAME = 'idmc-chat-v1'
 export const MAX_CHAT_MESSAGE_LENGTH = 20_000
 export const MAX_SESSION_ID_LENGTH = 64
-// Finish before Chromium's 30-second service-worker fetch response limit.
+// Direct worker fetch stays under Chromium's ~30 s service-worker limit and
+// is only a fallback. The primary path relays through the offscreen document,
+// which has no worker lifetime limit, so it may wait out a full multi-round
+// tool loop on the backend (per-call budget CHAT_TIMEOUT_S=120 s).
 export const WORKER_REQUEST_TIMEOUT_MS = 25_000
-export const CLIENT_REQUEST_TIMEOUT_MS = 30_000
+export const OFFSCREEN_REQUEST_TIMEOUT_MS = 170_000
+export const CLIENT_REQUEST_TIMEOUT_MS = 180_000
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 
@@ -15,7 +19,7 @@ export interface ChatPortRequest {
 
 export type ChatPortResponse =
   | { ok: true; sessionId: string; reply: string; replyFormat: string; sources: unknown[] }
-  | { ok: false; code: 'unavailable' | 'failed' | 'invalid' | 'session_not_found' }
+  | { ok: false; code: 'unavailable' | 'failed' | 'invalid' | 'session_not_found' | 'timeout' | 'quota'; retryAfterS?: number }
 
 export function isChatPortRequest(value: unknown): value is ChatPortRequest {
   if (typeof value !== 'object' || value === null) return false
@@ -37,5 +41,5 @@ export function isChatPortResponse(value: unknown): value is ChatPortResponse {
       ('sources' in value && Array.isArray(value.sources))
   }
   return value.ok === false && 'code' in value &&
-    ['unavailable', 'failed', 'invalid', 'session_not_found'].includes(String(value.code))
+    ['unavailable', 'failed', 'invalid', 'session_not_found', 'timeout', 'quota'].includes(String(value.code))
 }

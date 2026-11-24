@@ -51,6 +51,14 @@ if config_mod.settings.cors_origins:
 if (BASE_DIR / "static").exists():
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
+# Embeddable chat widget for the ai-idmc.datains.id portal proxy. The Vite
+# build (base `/chat/`) is copied to `rag/chat_ui/` at deploy time; same
+# origin means the widget calls `/api/*` with no CORS involved. Missing
+# directory = widget disabled, API unaffected.
+CHAT_UI_DIR = BASE_DIR / "chat_ui"
+if CHAT_UI_DIR.is_dir():
+    app.mount("/chat", StaticFiles(directory=str(CHAT_UI_DIR), html=True), name="chat-ui")
+
 
 @app.exception_handler(ModelBusyError)
 async def _busy_handler(_: Request, exc: ModelBusyError) -> JSONResponse:

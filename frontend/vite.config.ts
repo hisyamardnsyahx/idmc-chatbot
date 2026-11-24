@@ -14,6 +14,11 @@ const proxy = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Production bundle is served by the backend under /chat/ (edge vhost
+  // ai-idmc.datains.id mounts uvicorn StaticFiles at /chat). The base must
+  // stay /chat/ or the widget's JS/CSS 404 as text/html from the portal.
+  // `vite dev` / `vite preview` are unaffected for local work.
+  base: '/chat/',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,

@@ -357,16 +357,53 @@ def passage_to_dict(p: Passage) -> dict[str, Any]:
     }
 
 
+def _humanize_slice_name(slice_name: str, dashboard_name: str = "") -> str:
+    name = (slice_name or "").strip()
+    dash = (dashboard_name or "").strip().lower()
+
+    cctv_map = {
+        "cctv-atcs": "Kamera CCTV ATCS",
+        "cctv-bantul": "Kamera CCTV Bantul",
+        "cctv-kominfogk": "Kamera CCTV Kominfo Gunungkidul",
+        "cctv-kominfosleman": "Kamera CCTV Kominfo Sleman",
+        "cctv-kp": "Kamera CCTV Kulon Progo",
+        "cctv-public": "Kamera CCTV Fasilitas Publik",
+        "cctv-sleman": "Kamera CCTV Sleman",
+        "cctv-sungai": "Kamera CCTV Pemantauan Sungai",
+        "cctv-uptmalioboro": "Kamera CCTV UPT Malioboro",
+    }
+    low_name = name.lower()
+    if low_name in cctv_map:
+        return cctv_map[low_name]
+    if low_name.startswith("cctv-"):
+        part = low_name.replace("cctv-", "").replace("-", " ").title()
+        return f"Kamera CCTV {part}"
+
+    if re.match(r"^table\s+cd-[a-z0-9]+$", low_name):
+        if "spbe" in dash:
+            year_match = re.search(r"202\d", dash)
+            year = f" {year_match.group(0)}" if year_match else ""
+            return f"Tabel Arsitektur dan Peta Rencana SPBE{year}"
+        if "ikm" in dash:
+            return "Tabel Sentra Industri Kecil dan Menengah (IKM)"
+        if "smart province" in dash:
+            return "Tabel Indikator Jogja Smart Province"
+        return "Tabel Data Indikator"
+
+    return name
+
+
 def _tool_result_to_text(tool_name: str, result: dict[str, Any]) -> str:
     """Compact tool result text for backends without native tool history."""
     import json
 
     results = result.get("results")
     if tool_name == LIST_TOOL and isinstance(results, list):
-        lines = [
-            f"- {r.get('dashboard_name')}: {r.get('slice_name')} (id {r.get('slice_id')})"
-            for r in results[:50]
-        ]
+        lines = []
+        for r in results[:50]:
+            dash = r.get("dashboard_name") or "Dashboard"
+            slice_n = _humanize_slice_name(r.get("slice_name") or "", dash)
+            lines.append(f"- {dash}: {slice_n}")
         return "Available charts:\n" + "\n".join(lines) if lines else "No charts available."
     if isinstance(results, list):
         blocks = []

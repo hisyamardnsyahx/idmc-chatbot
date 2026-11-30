@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import idmcIcon from '../assets/figma/idmc-logo.svg'
+import idmcLogo from '../assets/idmc-logo.webp'
 import {
   Sidebar,
   SidebarContent,
@@ -977,7 +978,7 @@ function ChatWorkspace() {
             target="_blank"
             rel="noreferrer"
           >
-            <img src={idmcIcon} alt="" />
+            <img src={idmcLogo} alt="" width={34} height={34} />
             <span>
               IDMC
               <span className="web-brand-caption">

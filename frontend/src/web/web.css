@@ -109,7 +109,7 @@
 .web-empty-history {
   margin: 0 12px;
   font: var(--idmc-type-b4);
-  color: var(--idmc-color-neutral-500);
+  color: var(--idmc-color-neutral-700);
 }
 .web-sidebar-menu {
   list-style: none;
@@ -260,7 +260,7 @@
 .web-local-note {
   display: block;
   font: var(--idmc-type-b4);
-  color: var(--idmc-color-neutral-500);
+  color: var(--idmc-color-neutral-700);
   margin-bottom: 12px;
 }
 .web-sidebar-footer a {
@@ -310,10 +310,9 @@
 .web-header-new {
   margin-left: auto;
 }
-.web-layout button:focus-visible,
-.web-sidebar-mobile button:focus-visible,
-.web-layout a:focus-visible {
-  outline: 2px solid var(--idmc-color-primary-300);
+.web-layout :is(button, a):focus-visible,
+.web-sidebar-mobile :is(button, a):focus-visible {
+  outline: 2px solid var(--idmc-color-primary-500);
   outline-offset: 2px;
 }
 .web-chat-layout {

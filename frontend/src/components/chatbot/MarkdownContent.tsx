@@ -1,8 +1,11 @@
 import { cn } from '../../lib/utils'
-import { useMemo } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { remarkSpacedBold } from './remarkSpacedBold'
 
 export interface MarkdownContentProps {
   text: string
@@ -15,6 +18,89 @@ function customUrlTransform(url: string): string {
     return url
   }
   return defaultUrlTransform(url)
+}
+
+const tableButtonClasses = [
+  'inline-grid size-8 place-items-center cursor-pointer aria-disabled:cursor-default aria-disabled:opacity-40',
+  '[border:1px_solid_var(--idmc-color-neutral-400)] [border-radius:var(--idmc-radius-2)]',
+  '[background:var(--idmc-color-neutral-100)] [color:var(--idmc-color-neutral-800)]',
+  'aria-[disabled=false]:hover:[background:var(--idmc-color-secondary-200)]',
+].join(' ')
+
+function ScrollableTable({ children }: { children: ReactNode }) {
+  const regionId = useId()
+  const regionRef = useRef<HTMLDivElement>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const region = regionRef.current
+    const table = tableRef.current
+    if (!region || !table) return
+    const updateEdges = () =>
+      setEdges({
+        left: region.scrollLeft > 1,
+        right: region.scrollLeft + region.clientWidth < region.scrollWidth - 1,
+      })
+    const observer = new ResizeObserver(updateEdges)
+    observer.observe(region)
+    observer.observe(table)
+    region.addEventListener('scroll', updateEdges, { passive: true })
+    updateEdges()
+    return () => {
+      observer.disconnect()
+      region.removeEventListener('scroll', updateEdges)
+    }
+  }, [])
+
+  const scroll = (direction: -1 | 1) => {
+    const region = regionRef.current
+    region?.scrollBy({ left: direction * region.clientWidth * 0.8, behavior: 'smooth' })
+  }
+
+  return (
+    <div className="my-3 min-w-0 max-w-full">
+      <div
+        ref={regionRef}
+        id={regionId}
+        className={cn(
+          'idmc-markdown__table min-w-0 max-w-full overflow-x-auto',
+          '[overscroll-behavior-inline:contain] [overscroll-behavior-y:auto]',
+        )}
+        role="region"
+        aria-label="Tabel jawaban"
+        tabIndex={0}
+      >
+        <table ref={tableRef} className="w-max min-w-full">
+          {children}
+        </table>
+      </div>
+      {(edges.left || edges.right) && (
+        <div className="mt-2 flex items-center justify-end gap-1">
+          <button
+            type="button"
+            className={tableButtonClasses}
+            aria-controls={regionId}
+            aria-label="Geser tabel ke kiri"
+            aria-disabled={!edges.left}
+            onClick={() => edges.left && scroll(-1)}
+          >
+            <ChevronLeft aria-hidden="true" size={16} />
+          </button>
+          <button
+            type="button"
+            className={tableButtonClasses}
+            aria-controls={regionId}
+            aria-label="Geser tabel ke kanan"
+            aria-disabled={!edges.right}
+            onClick={() => edges.right && scroll(1)}
+          >
+            <ChevronRight aria-hidden="true" size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
@@ -56,20 +142,7 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
           <span>{children}</span>
         )
       },
-      table: ({ children }) => (
-        <div
-          className={cn(
-            'idmc-markdown__table',
-            '[max-inline-size:100%] [margin-block:var(--idmc-space-3)] overflow-x-auto',
-            '[overscroll-behavior-inline:contain] [overscroll-behavior-y:auto]',
-          )}
-          role="region"
-          aria-label="Tabel jawaban"
-          tabIndex={0}
-        >
-          <table>{children}</table>
-        </div>
-      ),
+      table: ({ children }) => <ScrollableTable>{children}</ScrollableTable>,
       // Replies should not load arbitrary remote images/tracking pixels.
       img: ({ alt }) => (alt ? <span>{alt}</span> : null),
     }),
@@ -99,7 +172,7 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
         '[&_pre_code]:[overflow-wrap:normal] [&_blockquote]:[margin-inline:0]',
         '[&_blockquote]:[padding-inline-start:var(--idmc-space-3)]',
         '[&_blockquote]:[border-inline-start:var(--idmc-stroke-1)_solid_var(--idmc-color-secondary-400)]',
-        '[&_blockquote]:[color:var(--idmc-color-neutral-700)] [&_table]:[inline-size:100%]',
+        '[&_blockquote]:[color:var(--idmc-color-neutral-700)] [&_strong]:[font-weight:700] [&_table]:[inline-size:100%]',
         '[&_table]:border-collapse [&_table]:[font:var(--idmc-type-b3)] [&_:is(th,_td)]:[min-inline-size:80px]',
         '[&_:is(th,_td)]:[padding:var(--idmc-space-2)]',
         '[&_:is(th,_td)]:[border:var(--idmc-stroke-0)_solid_var(--idmc-color-neutral-400)]',
@@ -113,7 +186,7 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
       )}
     >
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkSpacedBold]}
         urlTransform={customUrlTransform}
         components={components}
         skipHtml

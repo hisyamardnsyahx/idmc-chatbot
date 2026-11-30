@@ -1,47 +1,47 @@
 import { cn } from '../../lib/utils'
-import sendCircleSrc from '../../assets/figma/send-circle.svg'
-import sendIconSrc from '../../assets/figma/icon-send.svg'
-import { Glyph } from './Glyph'
 
 export interface SendButtonProps {
-  /** Accessible name; the artwork is decorative. */
   label?: string
   disabled?: boolean
 }
 
-/** Submit button: Figma yellow circle (53px) with the send icon (35px) on top. */
+/**
+ * Circle button with paper plane glyph.
+ *
+ * Primary active styling (red gradient / shadow) per Figma design.
+ */
 export function SendButton({ label = 'Kirim pesan', disabled = false }: SendButtonProps) {
   return (
     <button
       type="submit"
       className={cn(
         'idmc-send-button',
-        'relative flex-none [inline-size:44px] [block-size:44px] [padding:0] [margin:0] [border:0]',
-        '[border-radius:var(--idmc-radius-full)] [background:none] cursor-pointer',
+        'inline-flex flex-none items-center justify-center [inline-size:48px] [block-size:48px] [padding:0]',
+        'overflow-clip [border:0] [border-radius:48px]',
+        '[background:var(--idmc-color-primary-500)] [color:var(--idmc-color-neutral-100)] cursor-pointer',
+        '[box-shadow:var(--idmc-shadow-e1)]',
         '[&:focus-visible]:[outline:var(--idmc-stroke-1)_solid_var(--idmc-color-secondary-500)]',
         '[&:focus-visible]:[outline-offset:var(--idmc-stroke-1)] [&:disabled]:cursor-not-allowed',
         '[&:disabled]:[opacity:0.55]',
+        '[transition:opacity_var(--idmc-motion-duration-fast)_var(--idmc-motion-ease-out),_transform_var(--idmc-motion-duration-fast)_var(--idmc-motion-ease-out)]',
+        '[&:enabled:hover]:[transform:translateY(calc(-1_*_var(--idmc-space-0)))]',
+        '[&:enabled:active]:[transform:scale(0.94)]',
       )}
       aria-label={label}
       disabled={disabled}
     >
-      <img
-        className={cn(
-          'idmc-send-button__circle',
-          'absolute [inset:0] block [inline-size:100%] [block-size:100%] [max-inline-size:none]',
-        )}
-        src={sendCircleSrc}
-        alt=""
-      />
-      <span
-        className={cn(
-          'idmc-send-button__icon',
-          'absolute [inset-inline-start:50%] [inset-block-start:calc(50%_-_1px)]',
-          '[transform:translate(-50%,_-50%)]',
-        )}
+      <svg
+        className="[inline-size:24px] [block-size:24px]"
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
       >
-        <Glyph src={sendIconSrc} size={22} inset="12.5% 8.34% 12.5% 8.33%" />
-      </span>
+        <path
+          d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z"
+          fill="currentColor"
+        />
+      </svg>
     </button>
   )
 }

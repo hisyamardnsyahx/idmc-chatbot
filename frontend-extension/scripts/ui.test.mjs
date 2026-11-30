@@ -77,6 +77,15 @@ test('GFM tables get an accessible scroll container and structured cells', () =>
   assert.match(html, /<td>42<\/td>/)
 })
 
+test('spaced bold markers in replies render without changing code or escaped asterisks', () => {
+  const html = render('MarkdownContent', {
+    text: 'Total: ** Rp1.250.000 **\n\n`** contoh kode **`\n\n\\*\\* literal \\*\\*',
+  })
+  assert.match(html, /<strong>Rp1\.250\.000<\/strong>/)
+  assert.match(html, /<code>\*\* contoh kode \*\*<\/code>/)
+  assert.match(html, /\*\* literal \*\*/)
+})
+
 test('raw HTML, unsafe URL schemes and remote image requests are not rendered', () => {
   const html = render('MarkdownContent', {
     text: '<script>alert(1)</script>\n\n<img src="x" onerror="alert(1)">\n\n[unsafe](javascript:alert)\n\n![Camera](https://example.org/tracker.png)',

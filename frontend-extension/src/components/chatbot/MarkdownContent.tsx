@@ -129,17 +129,31 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
       a: ({ children, href, title }) => {
         if (href && (href.startsWith('idmc-prompt:') || href.startsWith('#prompt:'))) {
           const raw = href.replace(/^(idmc-prompt:|#prompt:)/, '')
-          const promptText = decodeURIComponent(raw)
+          let promptText = raw
+          try {
+            promptText = decodeURIComponent(raw)
+          } catch {
+            // Fallback to raw if decodeURIComponent throws
+          }
+          promptText = promptText.trim().replace(/^["']|["']$/g, '')
+
+          const handleTrigger = (e: React.MouseEvent | React.KeyboardEvent) => {
+            e.preventDefault()
+            e.stopPropagation()
+            if (onSendPrompt) {
+              onSendPrompt(promptText)
+            } else if (typeof window !== 'undefined') {
+              window.postMessage({ type: 'IDMC_SEND_PROMPT', prompt: promptText }, '*')
+            }
+          }
+
           return (
             <button
               type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                if (onSendPrompt) {
-                  onSendPrompt(promptText)
-                } else if (typeof window !== 'undefined') {
-                  window.postMessage({ type: 'IDMC_SEND_PROMPT', prompt: promptText }, '*')
+              onClick={handleTrigger}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  handleTrigger(e)
                 }
               }}
               className={cn(

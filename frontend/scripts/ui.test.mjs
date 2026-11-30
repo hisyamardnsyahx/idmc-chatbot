@@ -342,6 +342,26 @@ test('dynamic insights pool, formatting, and non-repeating rotation queue', asyn
     round1.push(DYNAMIC_INSIGHTS_POOL[i].id)
   }
   assert.equal(new Set(round1).size, 10, 'All 10 insights in round 1 must be unique')
+
+  const { hasRecentInsight, getNextUniqueInsight, isInsightMessage } = await server.ssrLoadModule('/src/components/chatbot/insights.ts')
+  assert.ok(isInsightMessage('**Sekilas Data DIY: Potensi Sektor Perkebunan DIY**'))
+  assert.equal(isInsightMessage('Halo ada yang bisa dibantu?'), false)
+
+  const msgsWithInsight = [
+    { role: 'assistant', text: 'Halo selamat datang.' },
+    { role: 'assistant', text: formatInsightMessage(DYNAMIC_INSIGHTS_POOL[6]) },
+  ]
+  assert.equal(hasRecentInsight(msgsWithInsight), true, 'Must detect recent insight when last message is insight')
+
+  const msgsAfterUser = [
+    ...msgsWithInsight,
+    { role: 'user', text: 'Tampilkan data lain' },
+  ]
+  assert.equal(hasRecentInsight(msgsAfterUser), false, 'Must permit new insight after user interacts')
+
+  // Verify getNextUniqueInsight never chooses an insight already shown in conversation
+  const chosen = getNextUniqueInsight(msgsWithInsight, 'test_insight_key')
+  assert.notEqual(chosen.title, DYNAMIC_INSIGHTS_POOL[6].title, 'Must not duplicate shown insight')
 })
 
 test('local history persistence, retrieval and summaries', async () => {

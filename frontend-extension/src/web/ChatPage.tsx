@@ -978,7 +978,15 @@ function ChatWorkspace() {
             target="_blank"
             rel="noreferrer"
           >
-            <img src={idmcLogo} alt="" width={34} height={34} />
+            <img
+              src={idmcLogo}
+              alt="Logo IDMC"
+              width={34}
+              height={34}
+              onError={(e) => {
+                e.currentTarget.src = idmcIcon
+              }}
+            />
             <span>
               IDMC
               <span className="web-brand-caption">

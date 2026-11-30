@@ -64,9 +64,69 @@ def _collapse_whitespace(text: str) -> str:
     return text.strip()
 
 
+def _sanitize_reply_text(text: str) -> str:
+    """Clean up markdown backticks, SQL aggregations, and raw technical IDs."""
+    if not text:
+        return ""
+
+    # 1. Clean SQL formulas in text and table headers (e.g. `SUM(vehicle_count)`)
+    text = re.sub(
+        r"Jumlah\s+Kendaraan\s*\(\s*[`']?SUM\(vehicle_count\)[`']?\s*\)",
+        "Jumlah Kendaraan",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"Jumlah\s*\(\s*[`']?SUM\(vehicle_count\)[`']?\s*\)",
+        "Jumlah Kendaraan",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\(?\s*[`']?SUM\(vehicle_count\)[`']?\s*\)?",
+        "Jumlah Kendaraan",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"[`']?(SUM|AVG|COUNT|MAX|MIN)\(([a-zA-Z0-9_]+)\)[`']?",
+        r"\2",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"\bvehicle_count\b", "Jumlah Kendaraan", text, flags=re.IGNORECASE)
+
+    # 2. Clean CCTV slugs
+    cctv_subs = [
+        (r"[`']?cctv-uptmalioboro[`']?", "Kamera CCTV Malioboro"),
+        (r"[`']?cctv-atcs[`']?", "Kamera CCTV ATCS"),
+        (r"[`']?cctv-kominfogk[`']?", "Kamera CCTV Kominfo Gunungkidul"),
+        (r"[`']?cctv-kominfosleman[`']?", "Kamera CCTV Kominfo Sleman"),
+        (r"[`']?cctv-kp[`']?", "Kamera CCTV Kulon Progo"),
+        (r"[`']?cctv-bantul[`']?", "Kamera CCTV Bantul"),
+        (r"[`']?cctv-sleman[`']?", "Kamera CCTV Sleman"),
+        (r"[`']?cctv-sungai[`']?", "Kamera CCTV Pemantauan Sungai"),
+        (r"[`']?cctv-public[`']?", "Kamera CCTV Fasilitas Publik"),
+    ]
+    for pattern, repl in cctv_subs:
+        text = re.sub(pattern, repl, text, flags=re.IGNORECASE)
+
+    # 3. Clean table cd-xxxx and raw hashes
+    text = re.sub(r"Table\s+cd-[a-z0-9]+", "Tabel Indikator", text, flags=re.IGNORECASE)
+    text = re.sub(r"[`']?cd-[a-z0-9]{8,}[`']?", "Tabel Rencana SPBE", text, flags=re.IGNORECASE)
+    text = re.sub(r"[`']?hqsfk42bld[`']?", "Tabel Rencana SPBE", text, flags=re.IGNORECASE)
+    text = re.sub(r"[`']?sk70p72bld[`']?", "Tabel Rencana SPBE", text, flags=re.IGNORECASE)
+
+    # 4. Strip any remaining inline backticks so no developer markdown code boxes leak
+    text = re.sub(r"`([^`\n]+)`", r"\1", text)
+    text = text.replace("`", "")
+
+    return text
+
+
 def format_reply(raw: str, passages: list[Passage]) -> FormattedReply:
     """Return the user-facing reply text for a model answer."""
-    text = _collapse_whitespace(raw or "")
+    text = _sanitize_reply_text(_collapse_whitespace(raw or ""))
     if not text:
         return FormattedReply(text="Maaf, saya tidak mendapatkan jawaban dari model.")
     if not passages:
@@ -86,7 +146,7 @@ def format_reply(raw: str, passages: list[Passage]) -> FormattedReply:
             notes.append("_Catatan: data yang ditampilkan bersifat parsial dari tabel sumber._")
     if notes:
         body = f"{body.rstrip()}\n\n" + "\n".join(notes)
-    return FormattedReply(text=_collapse_whitespace(body))
+    return FormattedReply(text=_collapse_whitespace(_sanitize_reply_text(body)))
 
 
 def _covers_all(p: Passage) -> bool:

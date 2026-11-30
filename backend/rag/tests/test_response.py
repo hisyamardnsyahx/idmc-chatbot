@@ -52,3 +52,21 @@ def test_plain_reply_without_passages_untouched():
 def test_empty_model_text_gets_fallback():
     out = response_mod.format_reply("   ", [_passage()])
     assert "tidak mendapatkan jawaban" in out.text
+
+
+def test_sanitizes_sql_aggregations_and_backticks():
+    raw = "| Jenis Kendaraan | Arah | Jumlah Kendaraan (`SUM(vehicle_count)`) |\n| Mobil | Masuk | 200 |"
+    out = response_mod.format_reply(raw, [_passage()])
+    assert "SUM(vehicle_count)" not in out.text
+    assert "`" not in out.text
+    assert "| Jumlah Kendaraan |" in out.text
+
+
+def test_sanitizes_cctv_and_table_hashes():
+    raw = "Tabel `cd-e89lzb8w1c` dan kamera `cctv-atcs` serta `cctv-uptmalioboro`."
+    out = response_mod.format_reply(raw, [])
+    assert "`" not in out.text
+    assert "cd-e89lzb8w1c" not in out.text
+    assert "Kamera CCTV ATCS" in out.text
+    assert "Kamera CCTV Malioboro" in out.text
+

@@ -104,6 +104,26 @@ function ScrollableTable({ children }: { children: ReactNode }) {
 }
 
 export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
+  const sanitizedText = useMemo(() => {
+    if (!text) return ''
+    return text
+      .replace(/Jumlah\s+Kendaraan\s*\(\s*[`']?SUM\(vehicle_count\)[`']?\s*\)/gi, 'Jumlah Kendaraan')
+      .replace(/Jumlah\s*\(\s*[`']?SUM\(vehicle_count\)[`']?\s*\)/gi, 'Jumlah Kendaraan')
+      .replace(/\(?\s*[`']?SUM\(vehicle_count\)[`']?\s*\)?/gi, 'Jumlah Kendaraan')
+      .replace(/`SUM\([^)]+\)`/gi, 'Jumlah')
+      .replace(/SUM\([^)]+\)/gi, 'Jumlah')
+      .replace(/`cctv-uptmalioboro`/gi, 'Kamera CCTV Malioboro')
+      .replace(/`cctv-atcs`/gi, 'Kamera CCTV ATCS')
+      .replace(/`cctv-kominfogk`/gi, 'Kamera CCTV Kominfo Gunungkidul')
+      .replace(/`cctv-kominfosleman`/gi, 'Kamera CCTV Kominfo Sleman')
+      .replace(/`cctv-kp`/gi, 'Kamera CCTV Kulon Progo')
+      .replace(/`cctv-bantul`/gi, 'Kamera CCTV Bantul')
+      .replace(/`cctv-sleman`/gi, 'Kamera CCTV Sleman')
+      .replace(/`cctv-sungai`/gi, 'Kamera CCTV Pemantauan Sungai')
+      .replace(/`cctv-public`/gi, 'Kamera CCTV Fasilitas Publik')
+      .replace(/`cd-[a-z0-9]+`/gi, 'Tabel Rencana SPBE')
+  }, [text])
+
   const components: Components = useMemo(
     () => ({
       a: ({ children, href, title }) => {
@@ -177,6 +197,7 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
         '[&_:is(th,_td)]:[padding:var(--idmc-space-2)]',
         '[&_:is(th,_td)]:[border:var(--idmc-stroke-0)_solid_var(--idmc-color-neutral-400)]',
         '[&_:is(th,_td)]:align-top [&_:is(th,_td)]:text-start [&_:is(th,_td)]:[overflow-wrap:normal]',
+        '[&_:is(th,_td)_code]:[background:transparent] [&_:is(th,_td)_code]:[padding:0] [&_:is(th,_td)_code]:[font-family:inherit]',
         '[&_th]:[background:var(--idmc-color-secondary-200)] [&_th]:[font-weight:700] [&_hr]:[border:0]',
         // Top border must survive Tailwind's shorthand/longhand utility ordering.
         '[&_hr]:[border-block-start:var(--idmc-stroke-0)_solid_var(--idmc-color-neutral-400)]!',
@@ -191,7 +212,7 @@ export function MarkdownContent({ text, onSendPrompt }: MarkdownContentProps) {
         components={components}
         skipHtml
       >
-        {text}
+        {sanitizedText}
       </Markdown>
     </div>
   )

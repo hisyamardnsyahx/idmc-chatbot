@@ -83,3 +83,72 @@ export function formatInsightMessage(insight: DynamicInsight): string {
     `Mau tahu lebih lanjut? [Klik di sini: "${insight.suggestedPrompt}"](idmc-prompt:${encodedPrompt})`
   )
 }
+
+/**
+ * Checks whether an assistant message is a proactive insight card.
+ */
+export function isInsightMessage(text: string): boolean {
+  return typeof text === 'string' && text.includes('Sekilas Data DIY:')
+}
+
+/**
+ * Checks whether the conversation should be blocked from receiving another proactive insight.
+ * Prevents duplicate cards, stacking multiple insights without user reply, etc.
+ */
+export function hasRecentInsight(messages: Array<{ role: string; text: string }>): boolean {
+  if (!messages || messages.length === 0) return false
+  const lastMsg = messages[messages.length - 1]
+  if (lastMsg && lastMsg.role === 'assistant' && isInsightMessage(lastMsg.text)) {
+    return true
+  }
+  // Check if an insight has already been delivered since the last user message
+  let lastUserIdx = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === 'user') {
+      lastUserIdx = i
+      break
+    }
+  }
+  const messagesSinceUser = lastUserIdx >= 0 ? messages.slice(lastUserIdx + 1) : messages
+  return messagesSinceUser.some((m) => m.role === 'assistant' && isInsightMessage(m.text))
+}
+
+/**
+ * Selects the next unique insight that has NOT yet been displayed in the current conversation.
+ * Prevents identical titles from appearing more than once per conversation session.
+ */
+export function getNextUniqueInsight(
+  existingMessages: Array<{ text: string }>,
+  storageKey = 'idmc_last_insight_idx',
+): DynamicInsight {
+  const existingTexts = existingMessages.map((m) => m.text || '')
+  // Filter out any insight whose title or prompt has already appeared in this conversation
+  const unshown = DYNAMIC_INSIGHTS_POOL.filter(
+    (item) => !existingTexts.some((t) => t.includes(item.title) || t.includes(item.suggestedPrompt)),
+  )
+
+  let currentIdx = 0
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(storageKey)
+      if (raw) currentIdx = parseInt(raw, 10) || 0
+    }
+  } catch {}
+
+  let chosen: DynamicInsight
+  if (unshown.length > 0) {
+    chosen = unshown[currentIdx % unshown.length]!
+  } else {
+    // If all insights have been exhausted in this conversation, rotate from full pool
+    chosen = DYNAMIC_INSIGHTS_POOL[currentIdx % DYNAMIC_INSIGHTS_POOL.length]!
+  }
+
+  const nextIdx = (currentIdx + 1) % DYNAMIC_INSIGHTS_POOL.length
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(storageKey, String(nextIdx))
+    }
+  } catch {}
+
+  return chosen
+}

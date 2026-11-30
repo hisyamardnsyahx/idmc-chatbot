@@ -46,8 +46,9 @@ import {
   SESSION_EXPIRED_MESSAGE,
 } from '../components/chatbot/ChatOverlay'
 import {
-  DYNAMIC_INSIGHTS_POOL,
   formatInsightMessage,
+  getNextUniqueInsight,
+  hasRecentInsight,
   type DynamicInsight,
 } from '../components/chatbot/insights'
 import {
@@ -262,7 +263,6 @@ function Conversation({
   const recordActivity = useCallback(() => {
     if (isSessionExpiredRef.current) return
     lastActivityTimeRef.current = Date.now()
-    lastInsightTimeRef.current = 0
     warningSentRef.current = false
   }, [])
 
@@ -274,6 +274,10 @@ function Conversation({
       lastInsightTimeRef.current = 0
       warningSentRef.current = false
       onSendMessage(text)
+      setTimeout(() => {
+        const el = conversationRef.current
+        if (el) el.scrollTop = el.scrollHeight
+      }, 50)
     },
     [recordActivity, onSendMessage],
   )
@@ -281,23 +285,8 @@ function Conversation({
   const INSIGHT_STORAGE_KEY = 'idmc_last_insight_idx'
 
   const getNextInsight = useCallback((): DynamicInsight => {
-    let currentIdx = 0
-    try {
-      if (typeof window !== 'undefined') {
-        const raw = window.localStorage.getItem(INSIGHT_STORAGE_KEY)
-        if (raw) currentIdx = parseInt(raw, 10) || 0
-      }
-    } catch {}
-
-    const insight = DYNAMIC_INSIGHTS_POOL[currentIdx % DYNAMIC_INSIGHTS_POOL.length]!
-    const nextIdx = (currentIdx + 1) % DYNAMIC_INSIGHTS_POOL.length
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(INSIGHT_STORAGE_KEY, String(nextIdx))
-      }
-    } catch {}
-    return insight
-  }, [])
+    return getNextUniqueInsight(messages, INSIGHT_STORAGE_KEY)
+  }, [messages])
 
   const getInactivityInsightMs = useCallback((): number => {
     if (customInsightMsRef.current != null) return customInsightMsRef.current
@@ -382,6 +371,9 @@ function Conversation({
 
       // Step 1: 2 minutes idle -> Proactive interesting dataset insight
       if (idleMs >= insightMs && lastInsightTimeRef.current === 0) {
+        if (hasRecentInsight(messages)) {
+          return
+        }
         lastInsightTimeRef.current = now
         const insight = getNextInsight()
         onAppendMessage('assistant', formatInsightMessage(insight))
@@ -406,6 +398,10 @@ function Conversation({
       if (!data || typeof data !== 'object') return
 
       if (data.type === 'IDMC_TRIGGER_INSIGHT') {
+        if (hasRecentInsight(messages)) {
+          console.info('[IDMC Chatbot Web] Insight sudah ada dalam percakapan aktif.')
+          return
+        }
         const insight = getNextInsight()
         onAppendMessage('assistant', formatInsightMessage(insight))
         console.info('[IDMC Chatbot Web] Manual Trigger: Wawasan dataset berhasil dimunculkan.')
@@ -691,6 +687,7 @@ function ChatWorkspace() {
       }
 
       save(updatedConversation)
+      activeRef.current = updatedConversation
       if (activeRef.current.id === convId) {
         setActive(updatedConversation)
       }
@@ -839,6 +836,7 @@ function ChatWorkspace() {
         updatedAt: Date.now(),
       }
       save(updatedConv)
+      activeRef.current = updatedConv
       setActive(updatedConv)
     },
     [save],

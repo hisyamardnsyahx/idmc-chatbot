@@ -10,7 +10,6 @@ services:
     ports:
       - "8001:8001"
     volumes:
-      - idmc_chroma:/app/backend/rag/chroma_db
       - idmc_storage:/app/backend/rag/storage
 
   frontend:
@@ -26,5 +25,4 @@ services:
       - "8080:80"
 
 volumes:
-  idmc_chroma:
   idmc_storage:

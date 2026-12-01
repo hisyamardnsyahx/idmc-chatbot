@@ -12,11 +12,11 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm -f /tmp/requiremen
 COPY backend /app/backend
 COPY data/handoff/current /app/data/handoff/current
 
-RUN mkdir -p /app/backend/rag/storage /app/backend/rag/chroma_db
+RUN mkdir -p /app/backend/rag/storage
 
 EXPOSE 8001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health')" || exit 1
 
-CMD ["python", "-m", "uvicorn", "rag.web.app:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["sh", "-c", "if [ ! -f /app/backend/rag/storage/staging_snapshot.json ]; then python -m rag.ingest_from_staging --input /app/data/handoff/current/ready_for_vector_db_v2.json; fi && exec python -m uvicorn rag.web.app:app --host 0.0.0.0 --port 8001"]

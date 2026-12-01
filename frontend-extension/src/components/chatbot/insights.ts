@@ -122,10 +122,8 @@ export function getNextUniqueInsight(
   storageKey = 'idmc_last_insight_idx',
 ): DynamicInsight {
   const existingTexts = existingMessages.map((m) => m.text || '')
-  // Filter out any insight whose title or prompt has already appeared in this conversation
-  const unshown = DYNAMIC_INSIGHTS_POOL.filter(
-    (item) => !existingTexts.some((t) => t.includes(item.title) || t.includes(item.suggestedPrompt)),
-  )
+  const isUnshown = (item: DynamicInsight) =>
+    !existingTexts.some((t) => t.includes(item.title) || t.includes(item.suggestedPrompt))
 
   let currentIdx = 0
   try {
@@ -135,15 +133,21 @@ export function getNextUniqueInsight(
     }
   } catch {}
 
-  let chosen: DynamicInsight
-  if (unshown.length > 0) {
-    chosen = unshown[currentIdx % unshown.length]!
-  } else {
-    // If all insights have been exhausted in this conversation, rotate from full pool
-    chosen = DYNAMIC_INSIGHTS_POOL[currentIdx % DYNAMIC_INSIGHTS_POOL.length]!
+  const poolLen = DYNAMIC_INSIGHTS_POOL.length
+  let chosenIdx = currentIdx % poolLen
+  let chosen = DYNAMIC_INSIGHTS_POOL[chosenIdx]!
+
+  for (let offset = 0; offset < poolLen; offset++) {
+    const candidateIdx = (currentIdx + offset) % poolLen
+    const candidate = DYNAMIC_INSIGHTS_POOL[candidateIdx]!
+    if (isUnshown(candidate)) {
+      chosenIdx = candidateIdx
+      chosen = candidate
+      break
+    }
   }
 
-  const nextIdx = (currentIdx + 1) % DYNAMIC_INSIGHTS_POOL.length
+  const nextIdx = (chosenIdx + 1) % poolLen
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(storageKey, String(nextIdx))

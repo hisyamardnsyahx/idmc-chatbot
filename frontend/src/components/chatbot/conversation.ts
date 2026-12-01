@@ -46,7 +46,7 @@ export function isConversation(value: unknown): value is SavedConversation {
 
 export const WELCOME_GREETING_MESSAGE =
   'Selamat datang di **Chatbot Data Publik IDMC Pemda DIY**.\n\n' +
-  'Saya dapat membantu Anda menelusuri data dan informasi resmi dari dashboard Pemerintah Daerah DIY, seperti kepegawaian (SIMPEG), realisasi pembangunan, jaringan fiber optic, pemantauan CCTV, IKM, ketahanan pangan, dan lingkungan hidup.\n\n' +
+  'Saya dapat membantu Anda menelusuri data dan informasi resmi dari dashboard Pemerintah Daerah DIY, seperti kepegawaian (SIMPEG), realisasi pembangunan & belanja daerah, jaringan fiber optic, pemantauan CCTV, sentra IKM, UMKM marketplace, arsitektur SPBE, serta Masterplan Jogja Smart Province.\n\n' +
   'Silakan ketik pertanyaan Anda atau pilih salah satu topik rekomendasi di bawah untuk memulai.'
 
 export function createWelcomeMessage(): ChatMessage {

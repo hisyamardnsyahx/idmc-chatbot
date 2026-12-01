@@ -1009,8 +1009,10 @@ function ChatWorkspace() {
                 className="web-clear-all-btn"
                 onClick={() => setShowClearModal(true)}
                 title="Hapus semua riwayat percakapan"
+                aria-label="Hapus semua riwayat percakapan"
               >
-                Hapus semua
+                <Trash2 size={12} aria-hidden="true" />
+                <span>Hapus semua</span>
               </button>
             )}
           </div>

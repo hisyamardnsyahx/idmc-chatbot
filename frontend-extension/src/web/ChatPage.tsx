@@ -49,7 +49,6 @@ import {
   formatInsightMessage,
   getNextUniqueInsight,
   hasRecentInsight,
-  type DynamicInsight,
 } from '../components/chatbot/insights'
 import {
   CONVERSATION_PREFIX,
@@ -58,7 +57,6 @@ import {
 } from './conversationStorage'
 import { clearAllSessions, deleteSession, getSession, listSessions, renameSession } from '../api/sessionsApi'
 import { sendChatMessage } from '../api/chatApi'
-import { ChatServiceUnavailableError, ChatSessionNotFoundError } from '../api/chatTransport'
 import type { ChatReply } from '../api/types'
 
 const suggestions = [
@@ -243,6 +241,8 @@ function Conversation({
   onOpenPrivacy,
 }: ConversationProps) {
   const messages = conversation.messages
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const initialExpired = (() => {
     const last = messages[messages.length - 1]
     return Boolean(last && last.role === 'assistant' && last.text === SESSION_EXPIRED_MESSAGE)
@@ -285,10 +285,6 @@ function Conversation({
 
   const INSIGHT_STORAGE_KEY = 'idmc_last_insight_idx'
 
-  const getNextInsight = useCallback((): DynamicInsight => {
-    return getNextUniqueInsight(messages, INSIGHT_STORAGE_KEY)
-  }, [messages])
-
   const getInactivityInsightMs = useCallback((): number => {
     if (customInsightMsRef.current != null) return customInsightMsRef.current
     if (typeof window !== 'undefined' && (window as any).__IDMC_INSIGHT_MS__) {
@@ -306,9 +302,9 @@ function Conversation({
   }, [])
 
   useEffect(() => {
-    lastActivityTimeRef.current = Date.now()
-    lastInsightTimeRef.current = 0
-    warningSentRef.current = false
+    if (!lastActivityTimeRef.current) {
+      lastActivityTimeRef.current = Date.now()
+    }
 
     console.info(
       `[IDMC Chatbot Web] Timer Inaktivitas Aktif: Informasi Menarik = ${Math.floor(getInactivityInsightMs() / 1000)}s (2 menit), Peringatan = 240s (4 menit), Putus Sesi = ${Math.floor(getSessionTimeoutMs() / 1000)}s (5 menit).\n` +
@@ -372,11 +368,11 @@ function Conversation({
 
       // Step 1: 2 minutes idle -> Proactive interesting dataset insight
       if (idleMs >= insightMs && lastInsightTimeRef.current === 0) {
-        if (hasRecentInsight(messages)) {
+        if (hasRecentInsight(messagesRef.current)) {
           return
         }
         lastInsightTimeRef.current = now
-        const insight = getNextInsight()
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
         onAppendMessage('assistant', formatInsightMessage(insight))
         console.info(
           `[IDMC Chatbot Web] Informasi menarik ditampilkan setelah ${idleSec}s tidak aktif: "${insight.title}".`,
@@ -399,11 +395,12 @@ function Conversation({
       if (!data || typeof data !== 'object') return
 
       if (data.type === 'IDMC_TRIGGER_INSIGHT') {
-        if (hasRecentInsight(messages)) {
+        if (hasRecentInsight(messagesRef.current)) {
           console.info('[IDMC Chatbot Web] Insight sudah ada dalam percakapan aktif.')
           return
         }
-        const insight = getNextInsight()
+        lastInsightTimeRef.current = Date.now()
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
         onAppendMessage('assistant', formatInsightMessage(insight))
         console.info('[IDMC Chatbot Web] Manual Trigger: Wawasan dataset berhasil dimunculkan.')
       } else if (data.type === 'IDMC_TRIGGER_TIMEOUT') {
@@ -447,7 +444,7 @@ function Conversation({
       window.removeEventListener('keydown', handleUserActivity)
       window.removeEventListener('pointerdown', handleUserActivity)
     }
-  }, [getInactivityInsightMs, getNextInsight, getSessionTimeoutMs, handleSendMessage, isAssistantLoading, onAppendMessage, recordActivity])
+  }, [getInactivityInsightMs, getSessionTimeoutMs, handleSendMessage, isAssistantLoading, onAppendMessage, recordActivity])
 
   // Automatically scroll to bottom on new messages or loading states
   useEffect(() => {
@@ -706,8 +703,6 @@ function ChatWorkspace() {
           })
         } catch (error) {
           const isNotFound =
-            (typeof ChatSessionNotFoundError !== 'undefined' &&
-              error instanceof ChatSessionNotFoundError) ||
             (error as any)?.status === 404 ||
             (error as any)?.code === 'session_not_found'
           if (isNotFound) {
@@ -766,8 +761,6 @@ function ChatWorkspace() {
           if (error instanceof Error && error.name === 'AbortError') return
 
           const isUnavailable =
-            (typeof ChatServiceUnavailableError !== 'undefined' &&
-              error instanceof ChatServiceUnavailableError) ||
             (error as any)?.code === 'SERVICE_UNAVAILABLE' ||
             (error as any)?.status === 503
 
@@ -976,15 +969,21 @@ function ChatWorkspace() {
             target="_blank"
             rel="noreferrer"
           >
-            <img
-              src={idmcLogo}
-              alt="Logo IDMC"
-              width={34}
-              height={34}
-              onError={(e) => {
-                e.currentTarget.src = idmcIcon
-              }}
-            />
+            <picture>
+              <source type="image/webp" srcSet={idmcLogo} />
+              <img
+                src={idmcIcon}
+                alt="Logo IDMC"
+                width={34}
+                height={34}
+                onError={(e) => {
+                  e.currentTarget.onerror = null
+                  if (e.currentTarget.src !== idmcIcon) {
+                    e.currentTarget.src = idmcIcon
+                  }
+                }}
+              />
+            </picture>
             <span>
               IDMC
               <span className="web-brand-caption">

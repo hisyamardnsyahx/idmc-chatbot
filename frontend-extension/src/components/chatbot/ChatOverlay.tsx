@@ -13,7 +13,6 @@ import type { ChatTransport } from '../../api/chatTransport'
 import { createWelcomeMessage, expandedChatUrl } from './conversation'
 import type { ConversationStore } from './conversation'
 import { DYNAMIC_INSIGHTS_POOL, formatInsightMessage, getNextUniqueInsight, hasRecentInsight } from './insights'
-import type { DynamicInsight } from './insights'
 import { getLocalSessionSummaries, clearLocalSessions } from './localHistory'
 
 type ChatView = 'home' | 'chat' | 'history'
@@ -138,6 +137,8 @@ export function ChatOverlay({
   const warningSentRef = useRef<boolean>(false)
   const customWarningMsRef = useRef<number | null>(null)
   const isSessionExpiredRef = useRef<boolean>(false)
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
 
   // Keep isSessionExpiredRef in sync
   useEffect(() => {
@@ -168,10 +169,6 @@ export function ChatOverlay({
 
   const INSIGHT_STORAGE_KEY = 'idmc_last_insight_idx'
 
-  const getNextInsight = useCallback((): DynamicInsight => {
-    return getNextUniqueInsight(messages, INSIGHT_STORAGE_KEY)
-  }, [messages])
-
   const customInsightMsRef = useRef<number | null>(null)
   const customTimeoutMsRef = useRef<number | null>(null)
 
@@ -195,9 +192,9 @@ export function ChatOverlay({
   useEffect(() => {
     if (phase !== 'open') return
 
-    // Initialize activity on open
-    lastActivityTimeRef.current = Date.now()
-    lastInsightTimeRef.current = 0
+    if (!lastActivityTimeRef.current) {
+      lastActivityTimeRef.current = Date.now()
+    }
 
     console.info(
       `[IDMC Chatbot] Mesin Idle Aktif: Tier 1 Insight = ${Math.floor(getInactivityInsightMs() / 1000)}s, Tier 2 Timeout = ${Math.floor(getSessionTimeoutMs() / 1000)}s.\n` +
@@ -259,11 +256,11 @@ export function ChatOverlay({
 
       // Step 1: 2 minutes idle -> Proactive interesting dataset insight
       if (idleMs >= insightMs && lastInsightTimeRef.current === 0) {
-        if (hasRecentInsight(messages)) {
+        if (hasRecentInsight(messagesRef.current)) {
           return
         }
         lastInsightTimeRef.current = now
-        const insight = getNextInsight()
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
         appendMessage('assistant', formatInsightMessage(insight))
         setView((current) => (current === 'home' ? 'chat' : current))
         console.info(`[IDMC Chatbot] Informasi menarik ditampilkan setelah ${idleSec}s idle: "${insight.title}".`)
@@ -287,11 +284,12 @@ export function ChatOverlay({
       if (!data || typeof data !== 'object') return
 
       if (data.type === 'IDMC_TRIGGER_INSIGHT') {
-        if (hasRecentInsight(messages)) {
+        if (hasRecentInsight(messagesRef.current)) {
           console.info('[IDMC Chatbot] Manual Trigger: Insight sudah ada dalam percakapan aktif.')
           return
         }
-        const insight = getNextInsight()
+        lastInsightTimeRef.current = Date.now()
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
         appendMessage('assistant', formatInsightMessage(insight))
         setView((current) => (current === 'home' ? 'chat' : current))
         console.info('[IDMC Chatbot] Manual Trigger: Wawasan dataset berhasil dimunculkan.')
@@ -350,7 +348,7 @@ export function ChatOverlay({
         panel.removeEventListener('pointerdown', handlePanelActivity)
       }
     }
-  }, [phase, isAssistantLoading, isHydrating, recordActivity, getNextInsight, appendMessage, getInactivityInsightMs, getSessionTimeoutMs, sendMessage])
+  }, [phase, isAssistantLoading, isHydrating, recordActivity, appendMessage, getInactivityInsightMs, getSessionTimeoutMs, sendMessage])
 
   // Home submit or suggestion click: send the text and switch to Conversation.
   const startConversation = (text: string) => {

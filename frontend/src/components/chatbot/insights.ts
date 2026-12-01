@@ -40,7 +40,7 @@ export const DYNAMIC_INSIGHTS_POOL: DynamicInsight[] = [
     id: 'umkm-marketplace',
     title: 'Aktivitas Penjualan UMKM Marketplace DIY',
     fact: 'IDMC mengintegrasikan data produk UMKM lokal, estimasi pendapatan penjualan, perbandingan unit terjual, serta sebaran kategori produk di marketplace DIY.',
-    suggestedPrompt: 'Bagaimana sebaran produk terjual dan estimasi pendapatan UMKM marketplace di DIY?',
+    suggestedPrompt: 'Berapa total produk terjual dan estimasi pendapatan UMKM Marketplace di DIY?',
   },
   {
     id: 'fiber-optic-jaringan',
@@ -58,7 +58,7 @@ export const DYNAMIC_INSIGHTS_POOL: DynamicInsight[] = [
     id: 'spbe-arsitektur',
     title: 'Arsitektur & Peta Rencana SPBE DIY',
     fact: 'Pemerintah Daerah DIY menyusun dan mengimplementasikan arsitektur serta peta rencana Sistem Pemerintahan Berbasis Elektronik (SPBE) periode 2023 hingga 2025.',
-    suggestedPrompt: 'Jelaskan arsitektur dan peta rencana SPBE Pemda DIY tahun 2023-2025.',
+    suggestedPrompt: 'Tampilkan data urusan bisnis dan aplikasi pada Arsitektur dan Peta Rencana SPBE DIY.',
   },
   {
     id: 'masterplan-smart-province',

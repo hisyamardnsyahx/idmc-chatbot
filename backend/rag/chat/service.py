@@ -112,6 +112,44 @@ _REFUSAL_MARKERS = (
     "di luar topik",
 )
 
+_IN_SCOPE_HINTS = (
+    "belanja",
+    "anggaran",
+    "realisasi",
+    "target",
+    "serapan",
+    "deviasi",
+    "pembangunan",
+    "opd",
+    "aset",
+    "simpeg",
+    "pegawai",
+    "asn",
+    "eselon",
+    "golongan",
+    "pensiun",
+    "p3k",
+    "spbe",
+    "ikm",
+    "sentra",
+    "umkm",
+    "marketplace",
+    "fiber",
+    "optic",
+    "cctv",
+    "atcs",
+    "surveillance",
+    "lalu lintas",
+    "kendaraan",
+    "smart province",
+    "jsp",
+)
+
+
+def _has_in_scope_hint(text: str) -> bool:
+    low = (text or "").lower()
+    return any(hint in low for hint in _IN_SCOPE_HINTS)
+
 
 def build_out_of_scope_reply(topic: str | None = None) -> str:
     """Return a clean, deterministic refusal without any parametric LLM trivia."""
@@ -416,10 +454,11 @@ def _tool_result_to_text(tool_name: str, result: dict[str, Any]) -> str:
             return result.get("note", "No results.")
         return (
             "\n\n".join(blocks)
-            + "\n\n[VERIFIKASI KETAT: Periksa apakah potongan data di atas benar-benar "
-            "menjawab pertanyaan pengguna secara langsung. Jika TIDAK relevan atau "
-            "topik berada di luar gudang data IDMC Pemda DIY, WAJIB panggil alat "
-            "`refuse_out_of_scope` dan DILARANG menjawab dari pengetahuan umum Anda.]"
+            + "\n\n[VERIFIKASI KETAT: Periksa apakah potongan data di atas berkaitan dengan "
+            "pertanyaan pengguna. Jika topik berada di luar gudang data IDMC Pemda DIY atau "
+            "sama sekali tidak relevan, panggil alat `refuse_out_of_scope`. Jika data yang "
+            "tersedia menjawab sebagian atau seluruh pertanyaan, jawab secara akurat hanya "
+            "berdasarkan data di atas dan sebutkan cakupan tahun/baris yang tersedia.]"
         )
     return json.dumps(result, ensure_ascii=False)[:4000]
 
@@ -511,12 +550,44 @@ def run_chat(
             log.info("chat total took %.1fs", time.monotonic() - chat_started)
             return ChatResult(text=turn.text, passages=last_passages)
 
-        # Short-circuit immediately when model calls refuse_out_of_scope.
-        for tc in turn.tool_calls:
-            if tc.name == REFUSE_TOOL:
-                topic = str((tc.args or {}).get("topic") or "").strip() or None
-                log.info("Model refused out-of-scope query cleanly via tool: topic=%r", topic)
-                return ChatResult(text=build_out_of_scope_reply(topic), passages=[])
+        # Short-circuit when model calls refuse_out_of_scope, unless it skipped searching
+        # on an apparently in-scope IDMC query.
+        refuse_tc = next((tc for tc in turn.tool_calls if tc.name == REFUSE_TOOL), None)
+        if refuse_tc is not None:
+            if search_attempts == 0 and not enforced_tool_turn and _has_in_scope_hint(message):
+                enforced_tool_turn = True
+                search_attempts += 1
+                result = _run_search({"query": message}, dashboard, top_k)
+                last_passages = result.pop("passages", [])
+                if last_passages:
+                    content = _tool_result_to_text(SEARCH_TOOL, result)
+                    messages.append(
+                        {
+                            "role": "assistant",
+                            "text": turn.text,
+                            "tool_calls": [
+                                {
+                                    "name": SEARCH_TOOL,
+                                    "args": {"query": message},
+                                    "call_id": refuse_tc.call_id or "auto_search",
+                                    "thought_signature": refuse_tc.thought_signature,
+                                }
+                            ],
+                        }
+                    )
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "name": SEARCH_TOOL,
+                            "call_id": refuse_tc.call_id or "auto_search",
+                            "content": content,
+                            "result": result,
+                        }
+                    )
+                    continue
+            topic = str((refuse_tc.args or {}).get("topic") or "").strip() or None
+            log.info("Model refused out-of-scope query cleanly via tool: topic=%r", topic)
+            return ChatResult(text=build_out_of_scope_reply(topic), passages=[])
 
         messages.append(
             {

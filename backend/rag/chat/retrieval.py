@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from typing import Any
 import urllib.parse
 
@@ -145,16 +146,81 @@ def _to_passage(hit: dict[str, Any]) -> Passage:
     )
 
 
+_STOPWORDS = frozenset(
+    {
+        "apa",
+        "saja",
+        "yang",
+        "dan",
+        "atau",
+        "di",
+        "ke",
+        "dari",
+        "pada",
+        "untuk",
+        "berapa",
+        "bagaimana",
+        "sebutkan",
+        "tampilkan",
+        "jelaskan",
+        "apakah",
+        "pemda",
+        "diy",
+        "jogja",
+        "yogyakarta",
+        "data",
+        "informasi",
+        "dashboard",
+        "tabel",
+        "grafik",
+        "chart",
+        "tentang",
+        "mengenai",
+        "berdasarkan",
+        "dengan",
+        "total",
+        "jumlah",
+        "tahun",
+        "dalam",
+    }
+)
+
+_SPBE_JSP_TOKENS = frozenset({"spbe", "arsitektur", "peta", "rencana", "smart", "province", "jsp", "inisiatif"})
+
+
+def _rerank_score(query: str, hit: dict[str, Any]) -> float:
+    base = float(hit.get("score", 0.0))
+    tokens = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) >= 3 and t not in _STOPWORDS]
+    if not tokens:
+        return base
+    meta = hit.get("metadata") or {}
+    dash = str(meta.get("dashboard_name") or "").lower()
+    chart = str(meta.get("slice_name") or meta.get("chart_name") or "").lower()
+    meta_text = f"{dash} {chart}"
+    body_text = str(hit.get("content") or "").lower()
+
+    meta_hits = sum(1 for t in set(tokens) if t in meta_text)
+    body_hits = sum(1 for t in set(tokens) if t in body_text)
+    boost = min(meta_hits * 0.08, 0.24) + min(body_hits * 0.03, 0.12)
+
+    query_set = set(re.findall(r"[a-z0-9]+", query.lower()))
+    if not (query_set & _SPBE_JSP_TOKENS) and ("spbe" in dash or "smart province" in dash):
+        boost -= 0.06
+    return base + boost
+
+
 def search(query: str, top_k: int = 5, dashboard_name: str | None = None) -> list[Passage]:
     query = (query or "").strip()
     if not query:
         raise ValueError("'query' is required.")
     top_k = max(1, min(config_mod.settings.max_top_k, int(top_k or config_mod.settings.default_top_k)))
     vector = embeddings.embed_query(query)
-    return [
-        _to_passage(hit)
-        for hit in vector_store.query(vector, top_k=top_k, dashboard_name=dashboard_name)
-    ]
+    fetch_k = config_mod.settings.max_top_k if not dashboard_name else top_k
+    hits = vector_store.query(vector, top_k=fetch_k, dashboard_name=dashboard_name)
+    if not hits and dashboard_name:
+        hits = vector_store.query(vector, top_k=config_mod.settings.max_top_k, dashboard_name=None)
+    ranked = sorted(hits, key=lambda h: _rerank_score(query, h), reverse=True)[:top_k]
+    return [_to_passage(hit) for hit in ranked]
 
 
 def list_charts() -> list[dict[str, Any]]:

@@ -60,14 +60,14 @@ test('assistant Markdown renders headings, emphasis, lists, links and code', () 
 })
 
 test('prompt links in Markdown render as interactive buttons with prompt text', () => {
-  const prompt = 'Bagaimana status indeks kualitas lingkungan hidup dan kualitas udara di DIY?'
+  const prompt = 'Berapa realisasi belanja dan target belanja di Pemda DIY?'
   const encoded = encodeURIComponent(prompt)
   const html = render('MarkdownContent', {
     text: `Mau tahu lebih lanjut? [Klik di sini: "${prompt}"](idmc-prompt:${encoded})`,
   })
   assert.match(html, /<button type="button"/)
   assert.match(html, /Klik di sini/)
-  assert.match(html, /Bagaimana status indeks kualitas lingkungan hidup/)
+  assert.match(html, /Berapa realisasi belanja dan target belanja/)
 })
 
 test('GFM tables get an accessible scroll container and structured cells', () => {
@@ -344,12 +344,12 @@ test('dynamic insights pool, formatting, and non-repeating rotation queue', asyn
   assert.equal(new Set(round1).size, 10, 'All 10 insights in round 1 must be unique')
 
   const { hasRecentInsight, getNextUniqueInsight, isInsightMessage } = await server.ssrLoadModule('/src/components/chatbot/insights.ts')
-  assert.ok(isInsightMessage('**Sekilas Data DIY: Potensi Sektor Perkebunan DIY**'))
+  assert.ok(isInsightMessage('**Sekilas Data DIY: Realisasi Belanja & Pembangunan DIY**'))
   assert.equal(isInsightMessage('Halo ada yang bisa dibantu?'), false)
 
   const msgsWithInsight = [
     { role: 'assistant', text: 'Halo selamat datang.' },
-    { role: 'assistant', text: formatInsightMessage(DYNAMIC_INSIGHTS_POOL[6]) },
+    { role: 'assistant', text: formatInsightMessage(DYNAMIC_INSIGHTS_POOL[0]) },
   ]
   assert.equal(hasRecentInsight(msgsWithInsight), true, 'Must detect recent insight when last message is insight')
 
@@ -361,7 +361,7 @@ test('dynamic insights pool, formatting, and non-repeating rotation queue', asyn
 
   // Verify getNextUniqueInsight never chooses an insight already shown in conversation
   const chosen = getNextUniqueInsight(msgsWithInsight, 'test_insight_key')
-  assert.notEqual(chosen.title, DYNAMIC_INSIGHTS_POOL[6].title, 'Must not duplicate shown insight')
+  assert.notEqual(chosen.title, DYNAMIC_INSIGHTS_POOL[0].title, 'Must not duplicate shown insight')
 })
 
 test('local history persistence, retrieval and summaries', async () => {

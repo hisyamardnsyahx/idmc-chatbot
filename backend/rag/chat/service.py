@@ -43,7 +43,6 @@ _ALLOWED_DOMAINS_LIST = (
     "- Industri Kecil dan Menengah (DATAKU-IKM)\n"
     "- UMKM Marketplace\n"
     "- Pembangunan Daerah dan Infrastruktur\n"
-    "- Perkebunan DIY\n"
     "- Jaringan Fiber Optic di DIY\n"
     "- Pemantauan CCTV dan Lalu Lintas (Surveillance, ATCS, perbatasan kota)\n"
     "- Masterplan Jogja Smart Province"

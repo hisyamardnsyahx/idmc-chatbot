@@ -61,9 +61,9 @@ import type { ChatReply } from '../api/types'
 
 const suggestions = [
   'Berapa jumlah sentra industri kecil dan menengah (IKM) di DIY?',
-  'Data penduduk DIY',
-  'Statistik pendidikan',
-  'Dashboard Koperasi',
+  'Berapa realisasi belanja dan target belanja di Pemda DIY?',
+  'Tampilkan data arah lalu lintas berdasarkan arah dan jenis kendaraan di Jogja.',
+  'Berapa jumlah pegawai ASN dan bagaimana persebaran eselon di SIMPEG DIY?',
 ]
 
 const PRIVACY_COMMITMENTS = [

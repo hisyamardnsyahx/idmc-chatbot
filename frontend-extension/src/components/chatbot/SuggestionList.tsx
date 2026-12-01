@@ -11,9 +11,8 @@ export function SuggestionList({ items, onSelect }: SuggestionListProps) {
     <ul
       className={cn(
         'idmc-suggestion-list',
-        'flex flex-nowrap items-center justify-start [gap:var(--idmc-space-2)] [inline-size:100%] [margin:0]',
-        '[padding:0] overflow-x-auto overflow-y-hidden list-none [scrollbar-width:none]',
-        '[&::-webkit-scrollbar]:[display:none]',
+        'flex flex-wrap items-center justify-start [gap:var(--idmc-space-2)] [inline-size:100%] [margin:0]',
+        '[padding:0] list-none',
       )}
     >
       {items.map((item, index) => (
@@ -21,7 +20,7 @@ export function SuggestionList({ items, onSelect }: SuggestionListProps) {
           key={`${item}-${index}`}
           className={cn(
             'idmc-suggestion-list__item',
-            'flex [flex:0_0_auto] [min-inline-size:max-content] [margin:0] [padding:0]',
+            'flex [flex:0_1_auto] [max-inline-size:100%] [margin:0] [padding:0]',
           )}
         >
           <SuggestionChip label={item} onClick={() => onSelect?.(item)} />

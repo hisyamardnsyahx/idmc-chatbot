@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+**/.env
+node_modules
+**/node_modules
+frontend/dist
+frontend-extension/dist
+frontend-extension/.output
+frontend-extension/.wxt
+**/__pycache__
+**/.pytest_cache
+*.log
+*.db
+data/backups
+pipeline/runtime

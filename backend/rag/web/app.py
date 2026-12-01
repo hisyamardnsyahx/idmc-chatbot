@@ -44,7 +44,7 @@ app = FastAPI(title="RAG Web Chatbot")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(config_mod.settings.cors_origins) if config_mod.settings.cors_origins else ["*"],
-    allow_origin_regex=r"^(chrome-extension://.*|https://idmc\.jogjaprov\.go\.id|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
+    allow_origin_regex=r"^(chrome-extension://.*|https://idmc\.jogjaprov\.go\.id|https://ai-idmc\.datains\.id|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
     allow_methods=["GET", "POST", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
     allow_private_network=True,

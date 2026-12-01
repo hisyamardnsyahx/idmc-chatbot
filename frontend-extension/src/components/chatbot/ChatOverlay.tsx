@@ -104,6 +104,7 @@ export function ChatOverlay({
   const targetExpandedUrl =
     expandedUrl ||
     (typeof window !== 'undefined' && (window as any).__IDMC_WEB_URL__) ||
+    import.meta.env.WXT_WEB_URL?.trim() ||
     'http://localhost:5173/'
 
   const maximize = targetExpandedUrl

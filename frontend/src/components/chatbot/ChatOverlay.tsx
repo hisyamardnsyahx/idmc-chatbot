@@ -466,7 +466,16 @@ export function ChatOverlay({
         setIsSessionExpired(false)
         setView('chat')
       })
-      .catch(() => setHistoryError(OPEN_SESSION_ERROR))
+      .catch((error) => {
+        // 404 = deleted or another browser's session: drop it from the list.
+        if ((error as { status?: unknown })?.status === 404) {
+          setHistoryItems((prev) => prev.filter((item) => item.id !== id))
+          setSelectedHistoryId(null)
+          setHistoryError(null)
+          return
+        }
+        setHistoryError(OPEN_SESSION_ERROR)
+      })
   }
 
   const handlePanelAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {

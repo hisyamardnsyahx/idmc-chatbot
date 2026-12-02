@@ -1,5 +1,7 @@
 /** Small fetch wrapper with timeout, JSON parsing and structured errors. */
 
+import { clientIdentityHeaders } from './clientIdentity'
+
 const REQUEST_TIMEOUT_MS = 60_000
 
 export class ApiError extends Error {
@@ -37,8 +39,13 @@ async function readError(response: Response): Promise<ApiError> {
 
 export async function requestJson<T>(url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const headers = new Headers(init.headers)
+  for (const [key, value] of Object.entries(clientIdentityHeaders())) {
+    if (!headers.has(key)) headers.set(key, value)
+  }
   const response = await fetch(url, {
     ...init,
+    headers,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
 

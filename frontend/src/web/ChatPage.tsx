@@ -870,7 +870,19 @@ function ChatWorkspace() {
             } catch {}
             setActive(hydrated)
           })
-          .catch(() => {
+          .catch((error) => {
+            // 404 = deleted or another browser's session: drop it instead of
+            // showing a foreign/empty conversation.
+            const status = (error as { status?: unknown })?.status
+            if (status === 404) {
+              deletedIds.current.add(conversation.id)
+              setRecords((prev) => prev.filter((r) => r.id !== conversation.id))
+              try {
+                localStorage.removeItem(CONVERSATION_PREFIX + conversation.id)
+              } catch {}
+              setActive(newSessionWithWelcome())
+              return
+            }
             setNotice('Gagal memuat percakapan dari server. Membuka percakapan kosong.')
             setActive(conversation)
           })

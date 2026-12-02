@@ -235,3 +235,29 @@ def test_api_session_rename_and_clear_all(tmp_path, monkeypatch):
     assert res_clear.status_code == 200
     assert res_clear.json()["cleared"] >= 1
     assert c.get(f"/api/sessions/{sid}").status_code == 404
+
+
+def test_sessions_are_scoped_per_client_id(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        chat_service, "run_chat", lambda *a, **k: chat_service.ChatResult("Jawaban uji", [_passage()])
+    )
+    ra = c.post("/api/chat", json={"message": "halo A"}, headers={"X-Client-Id": "browser-A"})
+    rb = c.post("/api/chat", json={"message": "halo B"}, headers={"X-Client-Id": "browser-B"})
+    assert ra.status_code == 200 and rb.status_code == 200
+    ida, idb = ra.json()["session_id"], rb.json()["session_id"]
+    assert ida != idb
+
+    list_a = c.get("/api/sessions", headers={"X-Client-Id": "browser-A"}).json()["sessions"]
+    ids_a = {s["id"] for s in list_a}
+    assert ida in ids_a and idb not in ids_a
+
+    # Cross-owner reads/deletes are 404, never leaked.
+    assert c.get(f"/api/sessions/{idb}", headers={"X-Client-Id": "browser-A"}).status_code == 404
+    assert c.delete(f"/api/sessions/{idb}", headers={"X-Client-Id": "browser-A"}).status_code == 404
+    assert c.patch(f"/api/sessions/{idb}", json={"title": "X"}, headers={"X-Client-Id": "browser-A"}).status_code == 404
+
+    # Scoped clear-all only removes the caller's sessions.
+    assert c.delete("/api/sessions", headers={"X-Client-Id": "browser-A"}).json()["cleared"] == 1
+    assert c.get(f"/api/sessions/{ida}", headers={"X-Client-Id": "browser-A"}).status_code == 404
+    assert c.get(f"/api/sessions/{idb}", headers={"X-Client-Id": "browser-B"}).status_code == 200

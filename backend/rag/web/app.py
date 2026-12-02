@@ -149,7 +149,7 @@ def stats() -> schemas.StatsResponse:
         indexed_at=s.get("indexed_at"),
         last_summary=s.get("last_summary") or {},
         charts=len(charts),
-        sessions=len(session_store.list_sessions()),
+        sessions=session_store.count_all_sessions(),
     )
 
 
@@ -176,16 +176,22 @@ def api_search(req: schemas.SearchRequest) -> schemas.SearchResponse:
 
 @app.post("/api/chat", response_model=schemas.ChatResponse)
 @app.post("/chat", response_model=schemas.ChatResponse, include_in_schema=False)
-def api_chat(req: schemas.ChatRequest) -> schemas.ChatResponse:
+def api_chat(req: schemas.ChatRequest, request: Request) -> schemas.ChatResponse:
     message = (req.message or "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="'message' is required.")
+    owner = session_store.normalize_owner(request.headers.get("x-client-id"))
     if req.session_id:
         session = session_store.get_session(req.session_id)
         if session is None:
-            session = session_store.create_session(session_id=req.session_id)
+            session = session_store.create_session(session_id=req.session_id, owner=owner)
+        elif not session_store.is_owner_match(session, owner):
+            # Another browser's session id: never join it, start fresh.
+            session = session_store.create_session(owner=owner)
+        elif owner is not None and not session.get("owner"):
+            session = session_store.claim_session(session["id"], owner) or session
     else:
-        session = session_store.create_session()
+        session = session_store.create_session(owner=owner)
     history = session_store.history_for_model(session)
     try:
         result = chat_service.run_chat(
@@ -219,15 +225,15 @@ def api_list_sessions(request: Request) -> dict[str, Any]:
         auth_header = request.headers.get("Authorization", "")
         if not auth_header.startswith("Bearer ") or auth_header[7:].strip() != expected_token:
             raise HTTPException(status_code=401, detail="Unauthorized")
-    return {"sessions": session_store.list_sessions()}
+    return {"sessions": session_store.list_sessions(owner=session_store.normalize_owner(request.headers.get("x-client-id")))}
 
 
 @app.get("/api/sessions/{session_id}", response_model=schemas.SessionDetail)
-def api_get_session(session_id: str) -> schemas.SessionDetail:
+def api_get_session(session_id: str, request: Request) -> schemas.SessionDetail:
     if not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
         raise HTTPException(status_code=400, detail="Invalid session ID format")
     s = session_store.get_session(session_id)
-    if s is None:
+    if s is None or not session_store.is_owner_match(s, session_store.normalize_owner(request.headers.get("x-client-id"))):
         raise HTTPException(status_code=404, detail="session not found")
     turns = [
         schemas.Turn(
@@ -248,29 +254,29 @@ def api_get_session(session_id: str) -> schemas.SessionDetail:
 
 
 @app.delete("/api/sessions/{session_id}")
-def api_delete_session(session_id: str) -> dict[str, Any]:
+def api_delete_session(session_id: str, request: Request) -> dict[str, Any]:
     if not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
         raise HTTPException(status_code=400, detail="Invalid session ID format")
-    ok = session_store.delete_session(session_id)
+    ok = session_store.delete_session(session_id, owner=session_store.normalize_owner(request.headers.get("x-client-id")))
     if not ok:
         raise HTTPException(status_code=404, detail="session not found")
     return {"deleted": session_id}
 
 
 @app.patch("/api/sessions/{session_id}")
-def api_rename_session(session_id: str, req: schemas.SessionRenameRequest) -> dict[str, Any]:
+def api_rename_session(session_id: str, req: schemas.SessionRenameRequest, request: Request) -> dict[str, Any]:
     if not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
         raise HTTPException(status_code=400, detail="Invalid session ID format")
     new_title = req.title.strip()
     if not new_title:
         raise HTTPException(status_code=400, detail="Title cannot be empty")
-    s = session_store.rename_session(session_id, new_title)
+    s = session_store.rename_session(session_id, new_title, owner=session_store.normalize_owner(request.headers.get("x-client-id")))
     if s is None:
         raise HTTPException(status_code=404, detail="session not found")
     return {"id": session_id, "title": s["title"], "updated_at": s["updated_at"]}
 
 
 @app.delete("/api/sessions")
-def api_clear_all_sessions() -> dict[str, Any]:
-    count = session_store.clear_all_sessions()
+def api_clear_all_sessions(request: Request) -> dict[str, Any]:
+    count = session_store.clear_all_sessions(owner=session_store.normalize_owner(request.headers.get("x-client-id")))
     return {"cleared": count}

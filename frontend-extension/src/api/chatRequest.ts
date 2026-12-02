@@ -1,4 +1,5 @@
 import { mapSource } from './mapSource'
+import { clientIdentityHeaders } from './clientIdentity'
 import { ChatServiceUnavailableError, ChatSessionNotFoundError } from './chatTransport'
 import type { ChatReply, ChatSource } from './types'
 
@@ -61,7 +62,7 @@ export async function requestChatReply({
   const timeout = AbortSignal.timeout(timeoutMs)
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientIdentityHeaders() },
     credentials: 'omit',
     redirect: 'error',
     body: JSON.stringify({

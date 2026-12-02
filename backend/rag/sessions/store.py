@@ -14,6 +14,34 @@ from ..core.json_io import atomic_write_json, read_json
 SESSION_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 
+def normalize_owner(value: Any) -> str | None:
+    """Return a valid owner id, or None when absent/invalid.
+
+    The owner is a per-browser client id sent as ``X-Client-Id``. Invalid
+    values are treated as absent so old clients keep working; they only ever
+    see legacy ownerless sessions.
+    """
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    if not cleaned or not SESSION_ID_RE.match(cleaned):
+        return None
+    return cleaned
+
+
+def is_owner_match(session: dict[str, Any], owner: str | None) -> bool:
+    """True when ``owner`` may access ``session``.
+
+    Owned sessions require an exact match. Legacy ownerless sessions are
+    accessible to anyone by exact id (ids are unguessable) but never listed
+    to owned callers.
+    """
+    session_owner = session.get("owner")
+    if isinstance(session_owner, str) and session_owner:
+        return owner is not None and session_owner == owner
+    return True
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -32,6 +60,7 @@ def create_session(
     title: str = "New chat",
     cfg: Settings | None = None,
     session_id: str | None = None,
+    owner: str | None = None,
 ) -> dict[str, Any]:
     cfg = cfg or settings
     if not session_id or not isinstance(session_id, str) or not SESSION_ID_RE.match(session_id):
@@ -43,6 +72,9 @@ def create_session(
         "updated_at": _now(),
         "turns": [],
     }
+    clean_owner = normalize_owner(owner)
+    if clean_owner:
+        session["owner"] = clean_owner
     atomic_write_json(_path(cfg, session_id), session)
     return session
 
@@ -57,13 +89,23 @@ def get_session(session_id: str, cfg: Settings | None = None) -> dict[str, Any] 
     return data if isinstance(data, dict) else None
 
 
-def list_sessions(cfg: Settings | None = None) -> list[dict[str, Any]]:
+def list_sessions(cfg: Settings | None = None, owner: str | None = None) -> list[dict[str, Any]]:
     cfg = cfg or settings
     cfg.sessions_dir.mkdir(parents=True, exist_ok=True)
+    clean_owner = normalize_owner(owner)
     out = []
     for f in cfg.sessions_dir.glob("*.json"):
         data = read_json(f)
         if isinstance(data, dict):
+            session_owner = data.get("owner")
+            if isinstance(session_owner, str) and session_owner:
+                # Owned sessions are only visible to their owner.
+                if clean_owner is None or session_owner != clean_owner:
+                    continue
+            elif clean_owner is not None:
+                # Legacy ownerless sessions are never listed to owned callers,
+                # so one browser never sees another era's global history.
+                continue
             out.append(
                 {
                     "id": data.get("id", f.stem),
@@ -97,26 +139,59 @@ def append_turn(
     return session
 
 
-def delete_session(session_id: str, cfg: Settings | None = None) -> bool:
+def claim_session(session_id: str, owner: str | None, cfg: Settings | None = None) -> dict[str, Any] | None:
+    """Stamp a legacy ownerless session with ``owner`` (in-flight upgrade)."""
+    cfg = cfg or settings
+    clean_owner = normalize_owner(owner)
+    if not clean_owner:
+        return get_session(session_id, cfg)
+    session = get_session(session_id, cfg)
+    if session is None or session.get("owner"):
+        return session
+    session["owner"] = clean_owner
+    session["updated_at"] = _now()
+    atomic_write_json(_path(cfg, session_id), session)
+    return session
+
+
+def delete_session(session_id: str, cfg: Settings | None = None, owner: str | None = None) -> bool:
     cfg = cfg or settings
     try:
         p = _path(cfg, session_id)
     except (ValueError, TypeError):
         return False
-    if p.exists():
+    if not p.exists():
+        return False
+    clean_owner = normalize_owner(owner)
+    if clean_owner is not None:
+        session = get_session(session_id, cfg)
+        if session is not None and not is_owner_match(session, clean_owner):
+            return False
+    elif isinstance((get_session(session_id, cfg) or {}).get("owner"), str):
+        # Ownerless callers cannot delete someone else's owned session.
+        return False
+    try:
         p.unlink()
         return True
-    return False
+    except OSError:
+        return False
 
 
 def rename_session(
     session_id: str,
     new_title: str,
     cfg: Settings | None = None,
+    owner: str | None = None,
 ) -> dict[str, Any] | None:
     cfg = cfg or settings
     session = get_session(session_id, cfg)
     if session is None:
+        return None
+    clean_owner = normalize_owner(owner)
+    if clean_owner is not None:
+        if not is_owner_match(session, clean_owner):
+            return None
+    elif isinstance(session.get("owner"), str) and session.get("owner"):
         return None
     cleaned = new_title.strip()[:100]
     session["title"] = cleaned if cleaned else "Percakapan"
@@ -125,17 +200,35 @@ def rename_session(
     return session
 
 
-def clear_all_sessions(cfg: Settings | None = None) -> int:
+def clear_all_sessions(cfg: Settings | None = None, owner: str | None = None) -> int:
     cfg = cfg or settings
     cfg.sessions_dir.mkdir(parents=True, exist_ok=True)
+    clean_owner = normalize_owner(owner)
     count = 0
     for f in cfg.sessions_dir.glob("*.json"):
         try:
+            data = read_json(f)
+            if isinstance(data, dict):
+                session_owner = data.get("owner")
+                if clean_owner is not None:
+                    # Scoped wipe: only this browser's own sessions.
+                    if session_owner != clean_owner:
+                        continue
+                elif isinstance(session_owner, str) and session_owner:
+                    # Ownerless callers only clear legacy ownerless sessions.
+                    continue
             f.unlink()
             count += 1
         except OSError:
             pass
     return count
+
+
+def count_all_sessions(cfg: Settings | None = None) -> int:
+    """Total session files regardless of owner (ops stats only)."""
+    cfg = cfg or settings
+    cfg.sessions_dir.mkdir(parents=True, exist_ok=True)
+    return sum(1 for _ in cfg.sessions_dir.glob("*.json"))
 
 
 def history_for_model(

@@ -73,3 +73,46 @@ def test_path_traversal_session_lookup_prevented(tmp_path):
     assert data is None
     assert sessions.delete_session(traversal_input, cfg=cfg) is False
 
+
+def test_owner_scoping_list_and_access(tmp_path):
+    cfg = _cfg(tmp_path)
+    a = sessions.create_session("A chat", cfg=cfg, owner="browser-A")
+    b = sessions.create_session("B chat", cfg=cfg, owner="browser-B")
+    legacy = sessions.create_session("Legacy", cfg=cfg)
+    assert legacy.get("owner") is None
+
+    ids_a = {s["id"] for s in sessions.list_sessions(cfg, owner="browser-A")}
+    assert a["id"] in ids_a
+    assert b["id"] not in ids_a
+    assert legacy["id"] not in ids_a
+
+    ids_b = {s["id"] for s in sessions.list_sessions(cfg, owner="browser-B")}
+    assert b["id"] in ids_b
+    assert a["id"] not in ids_b
+
+    # Ownerless callers only see legacy sessions.
+    ids_none = {s["id"] for s in sessions.list_sessions(cfg)}
+    assert legacy["id"] in ids_none
+    assert a["id"] not in ids_none
+
+    assert sessions.is_owner_match(a, "browser-A") is True
+    assert sessions.is_owner_match(a, "browser-B") is False
+    assert sessions.is_owner_match(legacy, "browser-A") is True
+
+
+def test_owner_scoped_delete_rename_clear(tmp_path):
+    cfg = _cfg(tmp_path)
+    a = sessions.create_session("A chat", cfg=cfg, owner="browser-A")
+    b = sessions.create_session("B chat", cfg=cfg, owner="browser-B")
+
+    # Cross-owner delete/rename are denied.
+    assert sessions.delete_session(a["id"], cfg, owner="browser-B") is False
+    assert sessions.get_session(a["id"], cfg) is not None
+    assert sessions.rename_session(a["id"], "Hijack", cfg=cfg, owner="browser-B") is None
+
+    # Scoped clear only removes the caller's sessions.
+    cleared = sessions.clear_all_sessions(cfg, owner="browser-A")
+    assert cleared == 1
+    assert sessions.get_session(a["id"], cfg) is None
+    assert sessions.get_session(b["id"], cfg) is not None
+

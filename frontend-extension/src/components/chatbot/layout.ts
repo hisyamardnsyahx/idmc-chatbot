@@ -18,7 +18,7 @@ export const viewClasses = [
 ].join(' ')
 
 export const footerClasses = [
-  'flex flex-none flex-col [gap:var(--idmc-content-gap)] [inline-size:100%]',
+  'flex flex-none flex-col [gap:var(--idmc-content-gap)] [inline-size:100%] [padding-block-end:var(--idmc-safe-bottom,_0px)]',
 ].join(' ')
 
 export const visuallyHiddenClasses = [

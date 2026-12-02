@@ -63,7 +63,7 @@ export function HistoryView({
         <div
           className={cn(
             'idmc-history__body',
-            'flex [flex:1_1_0] flex-col [min-block-size:0] [padding-block-start:var(--idmc-content-gap)]',
+            'flex [flex:1_1_0] flex-col [min-block-size:0] [padding-block-start:var(--idmc-content-gap)] [padding-block-end:var(--idmc-safe-bottom,_0px)]',
           )}
         >
           <div className="flex flex-none items-center justify-between [padding:var(--idmc-space-1)_var(--idmc-space-3)]">

@@ -25,7 +25,7 @@ export function TopBar({ leading, title, actions }: TopBarProps) {
       className={cn(
         'idmc-top-bar',
         'flex flex-none items-center justify-between [inline-size:100%]',
-        '[min-block-size:var(--idmc-header-height)] [padding:0] [gap:var(--idmc-header-gap)]',
+        '[min-block-size:calc(var(--idmc-header-height)_+_var(--idmc-safe-top,_0px))] [padding:var(--idmc-safe-top,_0px)_0_0] [gap:var(--idmc-header-gap)]',
       )}
     >
       {(leading || title) && (
@@ -85,7 +85,7 @@ export function TopBarActions({ onOpenHistory, onClose, onMaximize, maximizeDisa
           title={maximizeDisabled ? 'Tunggu jawaban selesai untuk membuka di tab baru' : 'Buka di tab baru'}
           disabled={maximizeDisabled}
           onClick={onMaximize}
-          className="idmc-maximize inline-flex items-center justify-center [width:30px] [height:30px] [padding:0] [border:1px_solid_var(--idmc-color-neutral-300)] rounded-full bg-white [color:var(--idmc-color-primary-500)] cursor-pointer disabled:opacity-40 disabled:cursor-wait hover:[background:var(--idmc-color-primary-10-a10)] focus-visible:[outline:2px_solid_var(--idmc-color-primary-300)]"
+          className="idmc-maximize phone:hidden inline-flex items-center justify-center [width:30px] [height:30px] [padding:0] [border:1px_solid_var(--idmc-color-neutral-300)] rounded-full bg-white [color:var(--idmc-color-primary-500)] cursor-pointer disabled:opacity-40 disabled:cursor-wait hover:[background:var(--idmc-color-primary-10-a10)] focus-visible:[outline:2px_solid_var(--idmc-color-primary-300)]"
         >
           <Square size={14} strokeWidth={2.2} />
         </button>

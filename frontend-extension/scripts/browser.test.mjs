@@ -246,6 +246,41 @@ test('overlay fits narrow, portrait and landscape viewports', async t => {
   await page.screenshot({ path: '.output/qa/extension-mobile.png' })
 })
 
+test('phones get a full-screen panel with page scroll lock; tablets a fluid window; desktop is unchanged', async t => {
+  const page = await portal(placeholder, t)
+  const panel = page.getByRole('dialog')
+  const bodyOverflow = () => page.evaluate(() => document.body.style.overflow)
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.5, `${actual} is not ${expected}`)
+  assert.equal(await bodyOverflow(), '')
+  const awaitHiddenOverflow = async () => {
+    let overflow = ''
+    for (let i = 0; i < 100 && overflow !== 'hidden'; i++) {
+      await delay(20)
+      overflow = await bodyOverflow()
+    }
+    assert.equal(overflow, 'hidden')
+  }
+  for (const [width, height] of [[390, 844], [320, 568], [639, 700]]) {
+    await page.setViewportSize({ width, height })
+    const box = await panel.boundingBox()
+    near(box.x, 0); near(box.y, 0); near(box.width, width); near(box.height, height)
+    assert.equal(await panel.evaluate(element => getComputedStyle(element).borderRadius), '0px')
+    await awaitHiddenOverflow()
+  }
+  for (const [width, height, expectedHeight] of [[640, 800, 560], [1023, 600, 560], [1280, 800, 600]]) {
+    await page.setViewportSize({ width, height })
+    const box = await panel.boundingBox()
+    near(box.width, 380); near(box.height, expectedHeight)
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
+    assert.equal(await bodyOverflow(), '')
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await awaitHiddenOverflow()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Buka chatbot' }).waitFor()
+  assert.equal(await bodyOverflow(), '')
+})
+
 test('other origins and portal iframes do not receive the chatbot', async t => {
   const page = await portal(placeholder, t)
   assert.equal(await page.frameLocator('iframe').locator('idmc-chatbot-extension').count(), 0)

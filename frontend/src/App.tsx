@@ -9,9 +9,9 @@ const user: ChatUser = { name: 'User', role: 'Pengguna' }
 
 const suggestions = [
   'Berapa jumlah sentra industri kecil dan menengah (IKM) di DIY?',
-  'Data penduduk DIY',
-  'Statistik pendidikan',
-  'Dashboard Koperasi',
+  'Volume kendaraan CCTV perbatasan kota',
+  'Data kepegawaian ASN berdasarkan pendidikan',
+  'Peta rencana arsitektur SPBE DIY',
 ]
 
 // Empty host page standing in for the dashboard the widget will float over.

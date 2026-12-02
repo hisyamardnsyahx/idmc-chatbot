@@ -60,14 +60,14 @@ test('assistant Markdown renders headings, emphasis, lists, links and code', () 
 })
 
 test('prompt links in Markdown render as interactive buttons with prompt text', () => {
-  const prompt = 'Bagaimana status indeks kualitas lingkungan hidup dan kualitas udara di DIY?'
+  const prompt = 'Berapa realisasi belanja dan target belanja di Pemda DIY?'
   const encoded = encodeURIComponent(prompt)
   const html = render('MarkdownContent', {
     text: `Mau tahu lebih lanjut? [Klik di sini: "${prompt}"](idmc-prompt:${encoded})`,
   })
   assert.match(html, /<button type="button"/)
   assert.match(html, /Klik di sini/)
-  assert.match(html, /Bagaimana status indeks kualitas lingkungan hidup/)
+  assert.match(html, /Berapa realisasi belanja dan target belanja/)
 })
 
 test('GFM tables get an accessible scroll container and structured cells', () => {
@@ -75,6 +75,15 @@ test('GFM tables get an accessible scroll container and structured cells', () =>
   assert.match(html, /role="region" aria-label="Tabel jawaban" tabindex="0"/)
   assert.match(html, /<th>Wilayah<\/th>/)
   assert.match(html, /<td>42<\/td>/)
+})
+
+test('spaced bold markers in replies render without changing code or escaped asterisks', () => {
+  const html = render('MarkdownContent', {
+    text: 'Total: ** Rp1.250.000 **\n\n`** contoh kode **`\n\n\\*\\* literal \\*\\*',
+  })
+  assert.match(html, /<strong>Rp1\.250\.000<\/strong>/)
+  assert.match(html, /<code>\*\* contoh kode \*\*<\/code>/)
+  assert.match(html, /\*\* literal \*\*/)
 })
 
 test('raw HTML, unsafe URL schemes and remote image requests are not rendered', () => {
@@ -293,6 +302,9 @@ test('empty, loading and request-error states remain distinguishable', () => {
   const error = render('MessageList', { messages: [{ id: 'error', role: 'assistant', text: 'Gagal', status: 'error' }] })
   assert.match(error, /role="alert"/)
   assert.match(error, /data-status="error"/)
+  const webUncontained = render('MessageList', { messages: [], containedScroll: false })
+  assert.doesNotMatch(webUncontained, /overflow-y-auto/)
+  assert.doesNotMatch(webUncontained, /overscroll-behavior:contain/)
 })
 
 test('history selection and empty history keep their existing semantics', () => {
@@ -350,6 +362,26 @@ test('dynamic insights pool, formatting, and non-repeating rotation queue', asyn
     round1.push(DYNAMIC_INSIGHTS_POOL[i].id)
   }
   assert.equal(new Set(round1).size, 10, 'All 10 insights in round 1 must be unique')
+
+  const { hasRecentInsight, getNextUniqueInsight, isInsightMessage } = await server.ssrLoadModule('/src/components/chatbot/insights.ts')
+  assert.ok(isInsightMessage('**Sekilas Data DIY: Realisasi Belanja & Pembangunan DIY**'))
+  assert.equal(isInsightMessage('Halo ada yang bisa dibantu?'), false)
+
+  const msgsWithInsight = [
+    { role: 'assistant', text: 'Halo selamat datang.' },
+    { role: 'assistant', text: formatInsightMessage(DYNAMIC_INSIGHTS_POOL[0]) },
+  ]
+  assert.equal(hasRecentInsight(msgsWithInsight), true, 'Must detect recent insight when last message is insight')
+
+  const msgsAfterUser = [
+    ...msgsWithInsight,
+    { role: 'user', text: 'Tampilkan data lain' },
+  ]
+  assert.equal(hasRecentInsight(msgsAfterUser), false, 'Must permit new insight after user interacts')
+
+  // Verify getNextUniqueInsight never chooses an insight already shown in conversation
+  const chosen = getNextUniqueInsight(msgsWithInsight, 'test_insight_key')
+  assert.notEqual(chosen.title, DYNAMIC_INSIGHTS_POOL[0].title, 'Must not duplicate shown insight')
 })
 
 test('local history persistence, retrieval and summaries', async () => {
@@ -437,4 +469,12 @@ test('inactivity thresholds match AWS Lex and OWASP benchmarks', async () => {
   assert.match(SESSION_EXPIRED_MESSAGE, /5 menit/)
   assert.match(SESSION_EXPIRED_MESSAGE, /Mulai Sesi Baru/)
   assert.doesNotMatch(SESSION_EXPIRED_MESSAGE, /⏱️/, 'No emoji in expiration message')
+
+  const { newSessionWithWelcome, WELCOME_GREETING_MESSAGE } =
+    await server.ssrLoadModule('/src/components/chatbot/conversation.ts')
+  const fresh = newSessionWithWelcome()
+  assert.equal(fresh.messages.length, 1)
+  assert.equal(fresh.messages[0].role, 'assistant')
+  assert.equal(fresh.messages[0].text, WELCOME_GREETING_MESSAGE)
+  assert.match(WELCOME_GREETING_MESSAGE, /Selamat datang/)
 })

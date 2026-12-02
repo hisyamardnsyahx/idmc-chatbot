@@ -13,6 +13,8 @@ export interface HistoryViewProps {
   selectedId?: string | null
   onSelect?: (id: string) => void
   onBack: () => void
+  onMaximize?: () => void
+  maximizeDisabled?: boolean
   onClose?: () => void
   isLoading?: boolean
   error?: string | null
@@ -26,6 +28,8 @@ export function HistoryView({
   selectedId,
   onSelect,
   onBack,
+  onMaximize,
+  maximizeDisabled,
   onClose,
   isLoading = false,
   error = null,
@@ -39,7 +43,13 @@ export function HistoryView({
       aria-label="Riwayat chat"
       aria-busy={isLoading}
     >
-      <ChatHeader title="Riwayat Chat" onBack={onBack} onClose={onClose} />
+      <ChatHeader
+        title="Riwayat Chat"
+        onBack={onBack}
+        onClose={onClose}
+        onMaximize={onMaximize}
+        maximizeDisabled={maximizeDisabled}
+      />
 
       {isLoading ? (
         <EmptyState message="Memuat riwayat..." />
@@ -98,6 +108,11 @@ export function HistoryView({
           </ul>
         </div>
       )}
+      <div className="p-3 border-t border-[var(--idmc-color-neutral-300)] bg-[var(--idmc-color-neutral-100)] text-center">
+        <p className="text-[11px] text-[var(--idmc-color-neutral-600)] leading-tight m-0">
+          Riwayat sesi disimpan secara anonim berdasarkan ID sesi tanpa merekam identitas pengguna.
+        </p>
+      </div>
     </section>
   )
 }

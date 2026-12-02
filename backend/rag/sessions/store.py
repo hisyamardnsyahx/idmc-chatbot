@@ -28,9 +28,14 @@ def _path(cfg: Settings, session_id: str) -> Path:
     return target
 
 
-def create_session(title: str = "New chat", cfg: Settings | None = None) -> dict[str, Any]:
+def create_session(
+    title: str = "New chat",
+    cfg: Settings | None = None,
+    session_id: str | None = None,
+) -> dict[str, Any]:
     cfg = cfg or settings
-    session_id = uuid.uuid4().hex[:12]
+    if not session_id or not isinstance(session_id, str) or not SESSION_ID_RE.match(session_id):
+        session_id = uuid.uuid4().hex[:12]
     session = {
         "id": session_id,
         "title": title,
@@ -102,6 +107,35 @@ def delete_session(session_id: str, cfg: Settings | None = None) -> bool:
         p.unlink()
         return True
     return False
+
+
+def rename_session(
+    session_id: str,
+    new_title: str,
+    cfg: Settings | None = None,
+) -> dict[str, Any] | None:
+    cfg = cfg or settings
+    session = get_session(session_id, cfg)
+    if session is None:
+        return None
+    cleaned = new_title.strip()[:100]
+    session["title"] = cleaned if cleaned else "Percakapan"
+    session["updated_at"] = _now()
+    atomic_write_json(_path(cfg, session_id), session)
+    return session
+
+
+def clear_all_sessions(cfg: Settings | None = None) -> int:
+    cfg = cfg or settings
+    cfg.sessions_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for f in cfg.sessions_dir.glob("*.json"):
+        try:
+            f.unlink()
+            count += 1
+        except OSError:
+            pass
+    return count
 
 
 def history_for_model(

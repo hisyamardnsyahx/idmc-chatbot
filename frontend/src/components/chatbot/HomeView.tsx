@@ -14,6 +14,8 @@ export interface HomeViewProps {
   /** Called with the chip label when a suggestion is clicked. */
   onSelectSuggestion?: (text: string) => void
   /** Shows the header close button when provided. */
+  onMaximize?: () => void
+  maximizeDisabled?: boolean
   onClose?: () => void
   /** Shows the header history button when provided. */
   onOpenHistory?: () => void
@@ -26,13 +28,20 @@ export function HomeView({
   onSelectSuggestion,
   onClose,
   onOpenHistory,
+  onMaximize,
+  maximizeDisabled,
 }: HomeViewProps) {
   return (
     <section
       className={cn('idmc-chatbot idmc-view idmc-home', widgetClasses, viewClasses)}
       aria-label="Beranda"
     >
-      <ChatHeader onOpenHistory={onOpenHistory} onClose={onClose} />
+      <ChatHeader
+        onMaximize={onMaximize}
+        maximizeDisabled={maximizeDisabled}
+        onOpenHistory={onOpenHistory}
+        onClose={onClose}
+      />
 
       <main
         className={cn(
@@ -48,6 +57,9 @@ export function HomeView({
         <SuggestionList items={suggestions} onSelect={onSelectSuggestion} />
 
         <ChatInput variant="home" placeholder="Tanyakan sesuatu..." onSubmit={onSubmit} />
+        <p className="text-[11px] text-center text-[var(--idmc-color-neutral-500)] mt-1.5 leading-tight select-none">
+          Pertanyaan diproses secara anonim. Tidak ada data pribadi (PII/NIK) yang dicatat.
+        </p>
       </div>
     </section>
   )

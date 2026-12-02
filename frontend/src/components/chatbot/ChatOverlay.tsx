@@ -10,7 +10,7 @@ import { HomeView } from './HomeView'
 import type { ChatHistoryItem, ChatUser } from './types'
 import { useChatSession } from './useChatSession'
 import type { ChatTransport } from '../../api/chatTransport'
-import { DYNAMIC_INSIGHTS_POOL, formatInsightMessage } from './insights'
+import { DYNAMIC_INSIGHTS_POOL, formatInsightMessage, getNextUniqueInsight, hasRecentInsight } from './insights'
 import type { DynamicInsight } from './insights'
 import { getLocalSessionSummaries, clearLocalSessions } from './localHistory'
 
@@ -51,7 +51,7 @@ const OPEN_SESSION_ERROR = 'Percakapan tidak bisa dibuka. Coba lagi.'
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-import type { ConversationStore } from './conversation'
+import { createWelcomeMessage, expandedChatUrl, type ConversationStore } from './conversation'
 
 export interface ChatOverlayProps {
   user: ChatUser
@@ -98,12 +98,14 @@ export function ChatOverlay({
   historyEnabled = true,
   initialOpen = false,
   embed = false,
+  expandedUrl,
 }: ChatOverlayProps) {
   const [phase, setPhase] = useState<OverlayPhase>(initialOpen ? 'open' : 'closed')
   const [view, setView] = useState<ChatView>('home')
   const [isSessionExpired, setIsSessionExpired] = useState(false)
   const {
     messages,
+    sessionId,
     isAssistantLoading,
     isHydrating,
     sendMessage,
@@ -115,6 +117,27 @@ export function ChatOverlay({
   const [historyItems, setHistoryItems] = useState<ChatHistoryItem[]>(historyItemsProp ?? [])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState<string | null>(null)
+  const [expandError, setExpandError] = useState('')
+
+  const maximize = expandedUrl
+    ? () => {
+        try {
+          const convId = sessionId || crypto.randomUUID()
+          window.open(
+            expandedChatUrl(expandedUrl, {
+              id: convId,
+              messages,
+              updatedAt: Date.now(),
+            }),
+            '_blank',
+            'noopener,noreferrer',
+          )
+          setExpandError('')
+        } catch (error) {
+          setExpandError(error instanceof Error ? error.message : 'Tab baru gagal dibuka.')
+        }
+      }
+    : undefined
 
   const panelRef = useRef<HTMLDivElement>(null)
   const launcherRef = useRef<HTMLButtonElement>(null)
@@ -124,7 +147,11 @@ export function ChatOverlay({
   // Wall-clock tracking refs (immune to timer drift and mousemove jitter)
   const lastActivityTimeRef = useRef<number>(Date.now())
   const lastInsightTimeRef = useRef<number>(0)
+  const warningSentRef = useRef<boolean>(false)
+  const customWarningMsRef = useRef<number | null>(null)
   const isSessionExpiredRef = useRef<boolean>(false)
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
 
   // Keep isSessionExpiredRef in sync
   useEffect(() => {
@@ -137,7 +164,7 @@ export function ChatOverlay({
   const recordActivity = useCallback(() => {
     if (isSessionExpiredRef.current) return
     lastActivityTimeRef.current = Date.now()
-    lastInsightTimeRef.current = 0
+    warningSentRef.current = false
   }, [])
 
   // Final step of closing: unmount the panel and preserve conversation state.
@@ -167,25 +194,6 @@ export function ChatOverlay({
 
   const INSIGHT_STORAGE_KEY = 'idmc_last_insight_idx'
 
-  const getNextInsight = useCallback((): DynamicInsight => {
-    let currentIdx = 0
-    try {
-      if (typeof window !== 'undefined') {
-        const raw = window.localStorage.getItem(INSIGHT_STORAGE_KEY)
-        if (raw) currentIdx = parseInt(raw, 10) || 0
-      }
-    } catch {}
-
-    const insight = DYNAMIC_INSIGHTS_POOL[currentIdx % DYNAMIC_INSIGHTS_POOL.length]!
-    const nextIdx = (currentIdx + 1) % DYNAMIC_INSIGHTS_POOL.length
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(INSIGHT_STORAGE_KEY, String(nextIdx))
-      }
-    } catch {}
-    return insight
-  }, [])
-
   const customInsightMsRef = useRef<number | null>(null)
   const customTimeoutMsRef = useRef<number | null>(null)
 
@@ -209,16 +217,16 @@ export function ChatOverlay({
   useEffect(() => {
     if (phase !== 'open') return
 
-    // Initialize activity on open
-    lastActivityTimeRef.current = Date.now()
-    lastInsightTimeRef.current = 0
+    if (!lastActivityTimeRef.current) {
+      lastActivityTimeRef.current = Date.now()
+    }
 
     console.info(
       `[IDMC Chatbot] Mesin Idle Aktif: Tier 1 Insight = ${Math.floor(getInactivityInsightMs() / 1000)}s, Tier 2 Timeout = ${Math.floor(getSessionTimeoutMs() / 1000)}s.\n` +
       `Panduan Pengujian Cepat di Console:\n` +
       `  - Uji Wawasan Instan: window.postMessage({ type: 'IDMC_TRIGGER_INSIGHT' }, '*')\n` +
       `  - Uji Selesai Sesi Instan: window.postMessage({ type: 'IDMC_TRIGGER_TIMEOUT' }, '*')\n` +
-      `  - Mode Cepat (10s/25s): window.postMessage({ type: 'IDMC_SET_FAST_TIMERS' }, '*')`,
+      `  - Mode Cepat (5s/10s/15s): window.postMessage({ type: 'IDMC_SET_FAST_TIMERS' }, '*')`,
     )
 
     let lastLoggedSecond = 0
@@ -232,34 +240,55 @@ export function ChatOverlay({
       const idleMs = now - lastActivityTimeRef.current
       const insightMs = getInactivityInsightMs()
       const timeoutMs = getSessionTimeoutMs()
+      const warningMs =
+        customWarningMsRef.current ??
+        (timeoutMs > 60_000 ? timeoutMs - 60_000 : Math.floor(timeoutMs * 0.7))
       const idleSec = Math.floor(idleMs / 1000)
 
       // Periodic observable log every 30s
       if (idleSec > 0 && idleSec % 30 === 0 && idleSec !== lastLoggedSecond) {
         lastLoggedSecond = idleSec
-        console.log(`[IDMC Chatbot] Waktu idle: ${idleSec}s (Target Insight: ${Math.floor(insightMs / 1000)}s | Target Timeout: ${Math.floor(timeoutMs / 1000)}s)`)
+        console.log(
+          `[IDMC Chatbot] Waktu idle: ${idleSec}s / ${Math.floor(timeoutMs / 1000)}s (Informasi: ${Math.floor(insightMs / 1000)}s | Peringatan: ${Math.floor(warningMs / 1000)}s | Sesi Diputus: ${Math.floor(timeoutMs / 1000)}s)`,
+        )
       }
 
-      // Tier 2: 5 minutes idle -> Graceful Session Expiration
+      // Step 3: 5 minutes idle -> Graceful Session Expiration (Sesi Diputus)
       if (idleMs >= timeoutMs) {
         isSessionExpiredRef.current = true
         setIsSessionExpired(true)
         appendMessage('assistant', SESSION_EXPIRED_MESSAGE)
         setView((current) => (current === 'home' ? 'chat' : current))
-        console.warn(`[IDMC Chatbot] Tier 2 Trigger: Sesi ditutup otomatis setelah ${idleSec}s tidak aktif (AWS Lex/OWASP benchmark).`)
+        console.warn(`[IDMC Chatbot] Sesi diputus otomatis setelah ${idleSec}s tidak aktif.`)
         return
       }
 
-      // Tier 1: 2 minutes idle -> Proactive Dynamic Rotating Insight
-      if (idleMs >= insightMs) {
-        const msSinceLastInsight = now - lastInsightTimeRef.current
-        if (lastInsightTimeRef.current === 0 || msSinceLastInsight >= insightMs) {
+      // Step 2: 4 minutes idle -> 1-minute warning notice
+      if (idleMs >= warningMs && !warningSentRef.current) {
+        warningSentRef.current = true
+        if (lastInsightTimeRef.current === 0) {
           lastInsightTimeRef.current = now
-          const insight = getNextInsight()
-          appendMessage('assistant', formatInsightMessage(insight))
-          setView((current) => (current === 'home' ? 'chat' : current))
-          console.info(`[IDMC Chatbot] Tier 1 Trigger: Wawasan dataset ditampilkan (${idleSec}s idle): "${insight.title}"`)
         }
+        appendMessage(
+          'assistant',
+          '**Peringatan Tidak Aktif**\n\n' +
+          'Sesi percakapan Anda tidak aktif selama 4 menit. Jika tidak ada aktivitas atau pertanyaan baru, sesi akan diputus otomatis dalam 1 menit.',
+        )
+        setView((current) => (current === 'home' ? 'chat' : current))
+        console.info(`[IDMC Chatbot] Peringatan tidak aktif ditampilkan (${idleSec}s idle).`)
+        return
+      }
+
+      // Step 1: 2 minutes idle -> Proactive interesting dataset insight
+      if (idleMs >= insightMs && lastInsightTimeRef.current === 0) {
+        if (hasRecentInsight(messagesRef.current)) {
+          return
+        }
+        lastInsightTimeRef.current = now
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
+        appendMessage('assistant', formatInsightMessage(insight))
+        setView((current) => (current === 'home' ? 'chat' : current))
+        console.info(`[IDMC Chatbot] Informasi menarik ditampilkan setelah ${idleSec}s idle: "${insight.title}".`)
       }
     }
 
@@ -280,7 +309,12 @@ export function ChatOverlay({
       if (!data || typeof data !== 'object') return
 
       if (data.type === 'IDMC_TRIGGER_INSIGHT') {
-        const insight = getNextInsight()
+        if (hasRecentInsight(messagesRef.current)) {
+          console.info('[IDMC Chatbot] Manual Trigger: Insight sudah ada dalam percakapan aktif.')
+          return
+        }
+        lastInsightTimeRef.current = Date.now()
+        const insight = getNextUniqueInsight(messagesRef.current, INSIGHT_STORAGE_KEY)
         appendMessage('assistant', formatInsightMessage(insight))
         setView((current) => (current === 'home' ? 'chat' : current))
         console.info('[IDMC Chatbot] Manual Trigger: Wawasan dataset berhasil dimunculkan.')
@@ -291,15 +325,26 @@ export function ChatOverlay({
         setView((current) => (current === 'home' ? 'chat' : current))
         console.warn('[IDMC Chatbot] Manual Trigger: Sesi expired berhasil dimunculkan.')
       } else if (data.type === 'IDMC_SET_FAST_TIMERS') {
-        customInsightMsRef.current = 10_000
-        customTimeoutMsRef.current = 25_000
-        console.info('[IDMC Chatbot] Mode Cepat Aktif: Insight 10 detik, Timeout 25 detik.')
+        customInsightMsRef.current = 5_000
+        customWarningMsRef.current = 10_000
+        customTimeoutMsRef.current = 15_000
+        lastActivityTimeRef.current = Date.now()
+        lastInsightTimeRef.current = 0
+        warningSentRef.current = false
+        console.info('[IDMC Chatbot] Mode Uji Cepat Aktif: Informasi = 5s, Peringatan = 10s, Sesi Diputus = 15s.')
       } else if (data.type === 'IDMC_RESET_TIMERS') {
         customInsightMsRef.current = null
+        customWarningMsRef.current = null
         customTimeoutMsRef.current = null
-        console.info('[IDMC Chatbot] Timers kembali ke standar: Insight 120 detik, Timeout 300 detik.')
+        lastActivityTimeRef.current = Date.now()
+        lastInsightTimeRef.current = 0
+        warningSentRef.current = false
+        console.info('[IDMC Chatbot] Timers kembali ke standar: Informasi = 120s, Peringatan = 240s, Sesi Diputus = 300s (5 menit).')
       } else if (data.type === 'IDMC_SEND_PROMPT' && typeof data.prompt === 'string') {
-        recordActivity()
+        lastActivityTimeRef.current = Date.now()
+        lastInsightTimeRef.current = 0
+        warningSentRef.current = false
+        isSessionExpiredRef.current = false
         setIsSessionExpired(false)
         void sendMessage(data.prompt)
         setView('chat')
@@ -307,14 +352,15 @@ export function ChatOverlay({
     }
     window.addEventListener('message', handleMessage)
 
-    // User activity listener: keydown inside the panel (typing) resets idle timer
+    // User activity listener: keydown or pointerdown inside the panel resets idle timer
     const panel = panelRef.current
-    const handleKeyDown = () => {
+    const handlePanelActivity = () => {
       recordActivity()
     }
 
     if (panel) {
-      panel.addEventListener('keydown', handleKeyDown, { passive: true })
+      panel.addEventListener('keydown', handlePanelActivity, { passive: true })
+      panel.addEventListener('pointerdown', handlePanelActivity, { passive: true })
     }
 
     return () => {
@@ -323,21 +369,28 @@ export function ChatOverlay({
       window.removeEventListener('focus', handleVisibility)
       window.removeEventListener('message', handleMessage)
       if (panel) {
-        panel.removeEventListener('keydown', handleKeyDown)
+        panel.removeEventListener('keydown', handlePanelActivity)
+        panel.removeEventListener('pointerdown', handlePanelActivity)
       }
     }
-  }, [phase, isAssistantLoading, isHydrating, recordActivity, getNextInsight, appendMessage, getInactivityInsightMs, getSessionTimeoutMs])
+  }, [phase, isAssistantLoading, isHydrating, recordActivity, appendMessage, getInactivityInsightMs, getSessionTimeoutMs, sendMessage])
 
   // Home submit or suggestion click: send the text and switch to Conversation.
   const startConversation = (text: string) => {
-    recordActivity()
+    lastActivityTimeRef.current = Date.now()
+    lastInsightTimeRef.current = 0
+    warningSentRef.current = false
+    isSessionExpiredRef.current = false
     setIsSessionExpired(false)
     void sendMessage(text)
     setView('chat')
   }
 
   const handleSendMessage = (text: string) => {
-    recordActivity()
+    lastActivityTimeRef.current = Date.now()
+    lastInsightTimeRef.current = 0
+    warningSentRef.current = false
+    isSessionExpiredRef.current = false
     setIsSessionExpired(false)
     void sendMessage(text)
   }
@@ -345,11 +398,12 @@ export function ChatOverlay({
   const handleStartFreshSession = useCallback(() => {
     lastActivityTimeRef.current = Date.now()
     lastInsightTimeRef.current = 0
+    warningSentRef.current = false
     isSessionExpiredRef.current = false
     setIsSessionExpired(false)
-    resetConversation()
+    resetConversation([createWelcomeMessage()])
     shownInsightIdsRef.current = []
-    setView('home')
+    setView('chat')
   }, [resetConversation])
 
   const openHistory = () => {
@@ -518,6 +572,8 @@ export function ChatOverlay({
               onSubmit={startConversation}
               onSelectSuggestion={startConversation}
               onOpenHistory={historyEnabled ? openHistory : undefined}
+              onMaximize={maximize}
+              maximizeDisabled={isAssistantLoading}
               onClose={handleClose}
             />
           )}
@@ -528,6 +584,8 @@ export function ChatOverlay({
               isAssistantLoading={isAssistantLoading || isHydrating}
               onSend={handleSendMessage}
               onOpenHistory={historyEnabled ? openHistory : undefined}
+              onMaximize={maximize}
+              maximizeDisabled={isAssistantLoading}
               onClose={handleClose}
               isSessionExpired={isSessionExpired}
               onResetSession={handleStartFreshSession}
@@ -539,11 +597,18 @@ export function ChatOverlay({
               selectedId={selectedHistoryId}
               onSelect={handleSelectHistory}
               onBack={closeHistory}
+              onMaximize={maximize}
+              maximizeDisabled={isAssistantLoading}
               onClose={handleClose}
               isLoading={historyLoading}
               error={historyError}
               onClearHistory={handleClearHistory}
             />
+          )}
+          {expandError && (
+            <div role="alert" className="absolute bottom-0 inset-x-0 bg-white p-3 text-sm text-[var(--idmc-color-primary-500)] shadow">
+              {expandError}
+            </div>
           )}
         </div>
       )}

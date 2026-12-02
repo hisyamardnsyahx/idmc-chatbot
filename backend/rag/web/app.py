@@ -40,15 +40,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 app = FastAPI(title="RAG Web Chatbot")
 
-# The Vite dev server proxies /api, but a separately hosted frontend needs CORS.
-if config_mod.settings.cors_origins:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(config_mod.settings.cors_origins),
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type"],
-        max_age=600,
-    )
+# The Vite dev server proxies /api, but a separately hosted frontend and extension need CORS.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(config_mod.settings.cors_origins) if config_mod.settings.cors_origins else ["*"],
+    allow_origin_regex=r"^(chrome-extension://.*|https://idmc\.jogjaprov\.go\.id|https://ai-idmc\.datains\.id|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["*"],
+    allow_private_network=True,
+    max_age=600,
+)
 
 if (BASE_DIR / "static").exists():
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -182,7 +183,7 @@ def api_chat(req: schemas.ChatRequest) -> schemas.ChatResponse:
     if req.session_id:
         session = session_store.get_session(req.session_id)
         if session is None:
-            raise HTTPException(status_code=404, detail="session not found")
+            session = session_store.create_session(session_id=req.session_id)
     else:
         session = session_store.create_session()
     history = session_store.history_for_model(session)
@@ -254,3 +255,22 @@ def api_delete_session(session_id: str) -> dict[str, Any]:
     if not ok:
         raise HTTPException(status_code=404, detail="session not found")
     return {"deleted": session_id}
+
+
+@app.patch("/api/sessions/{session_id}")
+def api_rename_session(session_id: str, req: schemas.SessionRenameRequest) -> dict[str, Any]:
+    if not re.match(r"^[a-zA-Z0-9_-]{1,64}$", session_id):
+        raise HTTPException(status_code=400, detail="Invalid session ID format")
+    new_title = req.title.strip()
+    if not new_title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+    s = session_store.rename_session(session_id, new_title)
+    if s is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"id": session_id, "title": s["title"], "updated_at": s["updated_at"]}
+
+
+@app.delete("/api/sessions")
+def api_clear_all_sessions() -> dict[str, Any]:
+    count = session_store.clear_all_sessions()
+    return {"cleared": count}

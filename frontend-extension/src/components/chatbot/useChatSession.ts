@@ -19,9 +19,13 @@ const CHAT_QUOTA_MESSAGE =
  * backend can persist history. Closing the overlay resets the local view; the
  * server-side session remains available from the History view.
  */
-export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [sessionId, setSessionId] = useState<string | null>(null)
+export function useChatSession(
+  requestReply: ChatTransport = sendChatMessage,
+  initialMessages: ChatMessage[] = [],
+  initialSessionId?: string | null,
+) {
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
+  const [sessionId, setSessionId] = useState<string | null>(initialSessionId ?? null)
   const [isAssistantLoading, setIsAssistantLoading] = useState(false)
   const [isHydrating, setIsHydrating] = useState(false)
   const nextMessageId = useRef(0)
@@ -29,7 +33,10 @@ export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
 
   const appendMessage = useCallback(
     (role: MessageRole, text: string, status?: 'error', sources?: ChatSource[]) => {
-      const id = `m${nextMessageId.current++}`
+      const id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
       setMessages((previous) => [
         ...previous,
         { id, role, text, status, sources },
@@ -38,13 +45,13 @@ export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
     [],
   )
 
-  const resetConversation = useCallback(() => {
+  const resetConversation = useCallback((initialMsgs: ChatMessage[] = []) => {
     requestRef.current?.abort()
     requestRef.current = null
     setIsAssistantLoading(false)
     setIsHydrating(false)
     setSessionId(null)
-    setMessages([])
+    setMessages(initialMsgs)
     nextMessageId.current = 0
   }, [])
 
@@ -141,9 +148,9 @@ export function useChatSession(requestReply: ChatTransport = sendChatMessage) {
     }
   }, [])
 
-  // Auto-save conversation to local storage so history works offline & in extension
+  // Auto-save conversation to local storage once user has engaged
   useEffect(() => {
-    if (messages.length === 0) return
+    if (!messages.some((m) => m.role === 'user')) return
     const sid = sessionId || 'sess_current'
     const firstUser = messages.find((m) => m.role === 'user')
     const title = firstUser

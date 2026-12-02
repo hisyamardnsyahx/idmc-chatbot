@@ -13,64 +13,64 @@ export interface DynamicInsight {
 
 export const DYNAMIC_INSIGHTS_POOL: DynamicInsight[] = [
   {
-    id: 'apbd-pembangunan',
+    id: 'pembangunan-belanja',
     title: 'Realisasi Belanja & Pembangunan DIY',
-    fact: 'Pemerintah Daerah DIY mencatat realisasi anggaran belanja dan program pembangunan fisik serta non-fisik secara transparan yang dipantau melalui Dashboard Pembangunan IDMC.',
-    suggestedPrompt: 'Bagaimana realisasi belanja dan pembangunan di Pemda DIY?',
+    fact: 'Pemerintah Daerah DIY mencatat realisasi anggaran belanja dan program pembangunan fisik serta non-fisik secara transparan pada Dashboard Pembangunan IDMC.',
+    suggestedPrompt: 'Berapa realisasi belanja dan target belanja di Pemda DIY?',
   },
   {
-    id: 'fiber-optic',
-    title: 'Infrastruktur Jaringan Fiber Optic',
-    fact: 'Diskominfo DIY mengelola infrastruktur jaringan intra-pemerintah dengan bentangan kabel fiber optic bawah tanah dan udara yang menghubungkan seluruh OPD hingga kantor layanan publik di DIY.',
-    suggestedPrompt: 'Berapa panjang kabel jaringan fiber optic di Pemda DIY?',
+    id: 'simpeg-asn',
+    title: 'Statistik Kepegawaian ASN Pemda DIY',
+    fact: 'Data kepegawaian ASN di lingkungan Pemda DIY tercatat secara terpusat di Dashboard Simpeg, menyajikan data jumlah pegawai, sebaran eselon, dan golongan.',
+    suggestedPrompt: 'Berapa jumlah pegawai ASN dan bagaimana persebaran eselon di SIMPEG DIY?',
   },
   {
     id: 'cctv-surveillance',
-    title: 'Integrasi CCTV & Surveillance Malioboro',
-    fact: 'Portal IDMC memantau ratusan titik kamera CCTV publik secara langsung, mencakup ATCS lalu lintas perkotaan, kawasan wisata pedestrian Malioboro, hingga pantauan debit air sungai.',
-    suggestedPrompt: 'Tampilkan informasi titik CCTV publik dan lalu lintas di Jogja.',
+    title: 'Surveillance Lalu Lintas & Kendaraan Jogja',
+    fact: 'Portal IDMC memantau volume lalu lintas kendaraan di Yogyakarta, mendata pergerakan mobil, motor, truk, bus, hingga pejalan kaki yang keluar-masuk wilayah.',
+    suggestedPrompt: 'Tampilkan data arah lalu lintas berdasarkan arah dan jenis kendaraan di Jogja.',
   },
   {
-    id: 'spbe-smart-province',
-    title: 'Arsitektur SPBE & Jogja Smart Province',
-    fact: 'Pemda DIY mengimplementasikan Peta Rencana Sistem Pemerintahan Berbasis Elektronik (SPBE) dan Masterplan Jogja Smart Province untuk integrasi layanan publik digital.',
-    suggestedPrompt: 'Jelaskan rencana SPBE dan Masterplan Jogja Smart Province.',
+    id: 'cctv-titik-pantau',
+    title: 'Titik Pemantauan CCTV & ATCS Publik',
+    fact: 'Titik kamera CCTV publik dan ATCS terintegrasi memantau kawasan perkotaan, perbatasan, pedestrian Malioboro, hingga pantauan debit sungai di seluruh DIY.',
+    suggestedPrompt: 'Sebutkan titik pemantauan CCTV publik dan ATCS yang tercatat di IDMC Pemda DIY.',
   },
   {
-    id: 'kepegawaian-simpeg',
-    title: 'Profil Kepegawaian ASN Pemda DIY',
-    fact: 'Data kepegawaian ASN di lingkungan Pemda DIY tercatat secara terpusat di Dashboard Simpeg, menyajikan komposisi jabatan, jenjang kepangkatan, dan distribusi pegawai di seluruh OPD.',
-    suggestedPrompt: 'Berapa jumlah ASN dan bagaimana persebaran OPD di Pemda DIY?',
+    id: 'umkm-marketplace',
+    title: 'Aktivitas Penjualan UMKM Marketplace DIY',
+    fact: 'IDMC mengintegrasikan data produk UMKM lokal, estimasi pendapatan penjualan, perbandingan unit terjual, serta sebaran kategori produk di marketplace DIY.',
+    suggestedPrompt: 'Berapa total produk terjual dan estimasi pendapatan UMKM Marketplace di DIY?',
   },
   {
-    id: 'ikm-umkm-disperindag',
+    id: 'fiber-optic-jaringan',
+    title: 'Infrastruktur Jaringan Fiber Optic DIY',
+    fact: 'Diskominfo DIY mengelola infrastruktur jaringan fiber optic antar-OPD yang mencakup jaringan kabel udara dan bawah tanah di seluruh wilayah DIY.',
+    suggestedPrompt: 'Berapa panjang kabel jaringan fiber optic di Pemda DIY?',
+  },
+  {
+    id: 'ikm-disperindag',
     title: 'Sentra Industri Kecil & Menengah (IKM)',
-    fact: 'Dinas Perindustrian dan Perdagangan DIY mencatat lebih dari 245 sentra Industri Kecil dan Menengah (IKM) aktif yang tersebar di Sleman, Bantul, Kulon Progo, Gunungkidul, dan Kota Yogyakarta.',
+    fact: 'Dinas Perindustrian dan Perdagangan DIY melalui DATAKU-IKM mendata sentra Industri Kecil dan Menengah serta penyerapan tenaga kerja di seluruh kabupaten/kota.',
     suggestedPrompt: 'Berapa jumlah sentra industri kecil dan menengah (IKM) di DIY?',
   },
   {
-    id: 'perkebunan-komoditas',
-    title: 'Potensi Sektor Perkebunan DIY',
-    fact: 'Data komoditas perkebunan di DIY mencakup produksi tanaman pangan dan komoditas unggulan di kabupaten Sleman, Bantul, Kulon Progo, Gunungkidul, dan Kota Yogyakarta.',
-    suggestedPrompt: 'Apa saja data komoditas perkebunan yang tercatat di IDMC?',
+    id: 'spbe-arsitektur',
+    title: 'Arsitektur & Peta Rencana SPBE DIY',
+    fact: 'Pemerintah Daerah DIY menyusun dan mengimplementasikan arsitektur serta peta rencana Sistem Pemerintahan Berbasis Elektronik (SPBE) periode 2023 hingga 2025.',
+    suggestedPrompt: 'Tampilkan data urusan bisnis dan aplikasi pada Arsitektur dan Peta Rencana SPBE DIY.',
   },
   {
-    id: 'ketahanan-pangan',
-    title: 'Indeks Ketahanan Pangan & Pasokan Komoditas',
-    fact: 'Dashboard Ketahanan Pangan IDMC memantau neraca ketersediaan bahan pokok, stabilitas pasokan pangan, serta tingkat kerentanan pangan antar wilayah di DIY.',
-    suggestedPrompt: 'Bagaimana kondisi ketahanan pangan dan ketersediaan bahan pokok di DIY?',
+    id: 'masterplan-smart-province',
+    title: 'Masterplan Jogja Smart Province',
+    fact: 'Inisiatif Jogja Smart Province memuat berbagai program strategis smart governance, inovasi daerah, serta integrasi layanan digital publik Pemda DIY.',
+    suggestedPrompt: 'Apa saja inisiatif dalam Masterplan Jogja Smart Province?',
   },
   {
-    id: 'lingkungan-hidup',
-    title: 'Kualitas Lingkungan Hidup & Udara DIY',
-    fact: 'Dinas Lingkungan Hidup dan Kehutanan DIY mencatat indeks kualitas lingkungan hidup (IKLH) yang memadukan indeks kualitas air, kualitas udara, dan tutupan lahan di seluruh DIY.',
-    suggestedPrompt: 'Bagaimana status indeks kualitas lingkungan hidup dan kualitas udara di DIY?',
-  },
-  {
-    id: 'kependudukan-demografi',
-    title: 'Demografi Penduduk & Layanan Kapanewon',
-    fact: 'IDMC mengintegrasikan statistik kependudukan DIY, piramida usia penduduk, hingga kepadatan sebaran warga di 78 kapanewon dan kemantren se-DIY.',
-    suggestedPrompt: 'Berapa jumlah penduduk DIY dan persebarannya di kabupaten dan kota?',
+    id: 'pembangunan-serapan-opd',
+    title: 'Capaian & Serapan Anggaran OPD DIY',
+    fact: 'Dashboard Pembangunan mencatat evaluasi capaian realisasi anggaran, perangkat daerah (OPD) dengan serapan anggaran terbaik, dan evaluasi deviasi belanja.',
+    suggestedPrompt: 'Sebutkan OPD dengan serapan anggaran terbaik dan tertinggi di Pemda DIY.',
   },
 ]
 
@@ -82,4 +82,77 @@ export function formatInsightMessage(insight: DynamicInsight): string {
     `${insight.fact}\n\n` +
     `Mau tahu lebih lanjut? [Klik di sini: "${insight.suggestedPrompt}"](idmc-prompt:${encodedPrompt})`
   )
+}
+
+/**
+ * Checks whether an assistant message is a proactive insight card.
+ */
+export function isInsightMessage(text: string): boolean {
+  return typeof text === 'string' && text.includes('Sekilas Data DIY:')
+}
+
+/**
+ * Checks whether the conversation should be blocked from receiving another proactive insight.
+ * Prevents duplicate cards, stacking multiple insights without user reply, etc.
+ */
+export function hasRecentInsight(messages: Array<{ role: string; text: string }>): boolean {
+  if (!messages || messages.length === 0) return false
+  const lastMsg = messages[messages.length - 1]
+  if (lastMsg && lastMsg.role === 'assistant' && isInsightMessage(lastMsg.text)) {
+    return true
+  }
+  // Check if an insight has already been delivered since the last user message
+  let lastUserIdx = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === 'user') {
+      lastUserIdx = i
+      break
+    }
+  }
+  const messagesSinceUser = lastUserIdx >= 0 ? messages.slice(lastUserIdx + 1) : messages
+  return messagesSinceUser.some((m) => m.role === 'assistant' && isInsightMessage(m.text))
+}
+
+/**
+ * Selects the next unique insight that has NOT yet been displayed in the current conversation.
+ * Prevents identical titles from appearing more than once per conversation session.
+ */
+export function getNextUniqueInsight(
+  existingMessages: Array<{ text: string }>,
+  storageKey = 'idmc_last_insight_idx',
+): DynamicInsight {
+  const existingTexts = existingMessages.map((m) => m.text || '')
+  const isUnshown = (item: DynamicInsight) =>
+    !existingTexts.some((t) => t.includes(item.title) || t.includes(item.suggestedPrompt))
+
+  let currentIdx = 0
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(storageKey)
+      if (raw) currentIdx = parseInt(raw, 10) || 0
+    }
+  } catch {}
+
+  const poolLen = DYNAMIC_INSIGHTS_POOL.length
+  let chosenIdx = currentIdx % poolLen
+  let chosen = DYNAMIC_INSIGHTS_POOL[chosenIdx]!
+
+  for (let offset = 0; offset < poolLen; offset++) {
+    const candidateIdx = (currentIdx + offset) % poolLen
+    const candidate = DYNAMIC_INSIGHTS_POOL[candidateIdx]!
+    if (isUnshown(candidate)) {
+      chosenIdx = candidateIdx
+      chosen = candidate
+      break
+    }
+  }
+
+  const nextIdx = (chosenIdx + 1) % poolLen
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(storageKey, String(nextIdx))
+    }
+  } catch {}
+
+  return chosen
 }

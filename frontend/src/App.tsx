@@ -36,6 +36,7 @@ function App() {
           suggestions={suggestions}
           initialOpen
           embed
+          expandedUrl={new URL('.', window.location.href).href}
         />
       </div>
     )

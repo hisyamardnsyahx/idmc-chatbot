@@ -11,7 +11,6 @@ import type { ChatHistoryItem, ChatUser } from './types'
 import { useChatSession } from './useChatSession'
 import type { ChatTransport } from '../../api/chatTransport'
 import { DYNAMIC_INSIGHTS_POOL, formatInsightMessage, getNextUniqueInsight, hasRecentInsight } from './insights'
-import type { DynamicInsight } from './insights'
 import { getLocalSessionSummaries, clearLocalSessions } from './localHistory'
 
 type ChatView = 'home' | 'chat' | 'history'

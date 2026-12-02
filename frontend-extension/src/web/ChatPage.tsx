@@ -965,7 +965,7 @@ function ChatWorkspace() {
         <SidebarHeader>
           <a
             className="web-brand"
-            href="https://idmc.jogjaprov.go.id/"
+            href="https://ai-idmc.datains.id/"
             target="_blank"
             rel="noreferrer"
           >
@@ -1118,7 +1118,7 @@ function ChatWorkspace() {
             Riwayat tersinkronisasi otomatis
           </span>
           <a
-            href="https://idmc.jogjaprov.go.id/"
+            href="https://ai-idmc.datains.id/"
             target="_blank"
             rel="noreferrer"
           >

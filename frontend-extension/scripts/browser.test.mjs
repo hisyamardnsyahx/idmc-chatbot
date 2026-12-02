@@ -12,7 +12,7 @@ let backend, placeholder, configured
 const contexts = [], profiles = [], received = [], errors = [], sessionRequests = []
 let cancelled = 0
 let sessionCounter = 0
-const origin = 'https://idmc.jogjaprov.go.id'
+const origin = 'https://ai-idmc.datains.id'
 const sources = [{
   dashboard: 'Dashboard Koperasi',
   chart: 'Jumlah Koperasi',

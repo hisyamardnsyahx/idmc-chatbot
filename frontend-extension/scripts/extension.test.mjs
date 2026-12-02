@@ -99,10 +99,10 @@ test('endpoint rejects insecure hosts, credentials, fragments and production loc
 })
 
 test('worker accepts only the extension content script in the IDMC top frame', () => {
-  const sender = { id: 'extension-id', frameId: 0, tab: { id: 42 }, url: 'https://idmc.jogjaprov.go.id/dashboard' }
+  const sender = { id: 'extension-id', frameId: 0, tab: { id: 42 }, url: 'https://ai-idmc.datains.id/dashboard' }
   assert.equal(isPortalSender(sender, 'extension-id'), true)
   for (const change of [{ frameId: 1 }, { id: 'other' }, { tab: undefined },
-    { url: 'http://idmc.jogjaprov.go.id/' }, { url: 'https://idmc.jogjaprov.go.id.evil.org/' }, { url: 'invalid' }]) {
+    { url: 'http://ai-idmc.datains.id/' }, { url: 'https://ai-idmc.datains.id.evil.org/' }, { url: 'invalid' }]) {
     assert.equal(isPortalSender({ ...sender, ...change }, 'extension-id'), false)
   }
 })

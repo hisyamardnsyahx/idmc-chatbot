@@ -14,6 +14,10 @@ the dashboard and chart name, the row range used, and the data date. It is a
 monorepo containing the extraction pipeline, the RAG backend, a standalone web
 client, and a Chromium browser extension.
 
+## Tampilan UI
+
+![Tampilan awal chatbot data publik IDMC](docs/screenshots/web-client.png)
+
 The project is designed around one boundary: the pipeline produces a validated
 JSON handoff and stops there. Only the backend embeds chunks, writes the vector
 index, and calls an LLM.
